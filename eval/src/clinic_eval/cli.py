@@ -384,7 +384,7 @@ def main() -> None:
 
     run = sub.add_parser("run", help="transcribe all cases and score them")
     run.add_argument("cases", nargs="*", help="case names (default: all)")
-    run.add_argument("--model", help="Hugging Face repo of an MLX Whisper model (default: the app's final model)")
+    run.add_argument("--model", help="faster-whisper model size or Hugging Face repo (default: large-v3)")
     run.add_argument("--language", default="de", choices=["de", "en", "auto"])
     run.add_argument("--allow-download", action="store_true", help="let the model be downloaded if missing")
     run.add_argument("--no-speakers", action="store_true", help="skip speaker diarization")

@@ -20,13 +20,19 @@ numbers can be compared between models and over time.
 ```bash
 cd eval
 uv sync
-uv run clinic-eval synth      # render the synthetic smoke-test cases (macOS `say`)
+uv run clinic-eval synth      # render synthetic smoke-test cases
 uv run clinic-eval run        # transcribe every case and score it
 ```
 
 `run` uses the model the app already downloaded and stays offline. Pass
-`--model <hugging face repo>` to compare another MLX Whisper model (add
-`--allow-download` if it is not on disk yet), and case names to run only some.
+`--model <size or hugging face repo>` to compare another faster-whisper model
+(add `--allow-download` if it is not on disk yet), and case names to run only some.
+On Windows, the app's models and recordings are read from
+`%APPDATA%\\clinic-dictation\\models` and `%APPDATA%\\clinic-dictation\\data`.
+`synth` uses the first installed German Windows speech voice, or the default
+voice with a warning if no German voice is installed; install `ffmpeg` (including
+`ffprobe`) and ensure both PowerShell and ffmpeg are on `PATH`. On macOS it
+continues to use `say`.
 
 Tests: `uv run pytest`.
 

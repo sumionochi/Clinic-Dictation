@@ -47,7 +47,7 @@ def seed_demo_consultation(db: Database, consent: ConsentService, records: Recor
                 int(segments[-1]["end"] * SAMPLE_RATE),
                 _now(),
                 _now(),
-                "mlx-community/whisper-large-v3-mlx",
+                "Systran/faster-whisper-large-v3",
                 "mlx-community/diar_sortformer_4spk-v1-fp32",
             ),
         )

@@ -76,7 +76,7 @@ every decision to the doctor:
 | **Consent** | Everyone in the room, the doctor included, is added by role (no names) and answers *agrees*, *declines* or *cannot consent*. Recording is unlocked only when all have agreed. The consent log is append-only. |
 | **Recording** | 16 kHz audio from the microphone is saved to disk in small chunks as you speak. Pausing stops recording completely. Consent is checked again on every chunk, and a recording that was cut off by a crash can still be transcribed. |
 | **Live help** | While recording, a quick transcript is made every ~20 seconds. A checklist shows which admission topics (complaint, onset, medication, allergies, history, operations, smoking and alcohol, living situation) have not come up yet. |
-| **Transcription** | Whisper large-v3 (MLX) transcribes German, English or mixed-language speech. Sortformer tells up to four speakers apart, and the doctor matches each voice to a person present. |
+| **Transcription** | Faster-Whisper large-v3 transcribes German, English or mixed-language speech. Sortformer tells up to four speakers apart, and the doctor matches each voice to a person present. |
 | **Drafting** | Local agents (LangGraph + Ollama, `qwen3:8b`) extract facts with quoted evidence. A deterministic check confirms each quote is really in the transcript, and a verifier agent checks each fact again. Contradictions ("takes Apixaban" … "stopped Apixaban") are flagged for the doctor. |
 | **Review** | Facts are grouped by section, each marked *yes*, *no (denied)* or *previously*. Clicking a line reference highlights the exact words in the transcript. The doctor edits, removes or restores facts, then approves. Approving deletes the audio. |
 | **Export** | A **FHIR R4 document Bundle**, checked by the official HL7 validator, with a Provenance resource quoting the transcript for every fact. Also a **German PDF/A-2b document**, checked by veraPDF, with the consents, all facts with their quotes, open questions and the log of the doctor's changes. |
@@ -126,7 +126,7 @@ flowchart TB
     subgraph "Python sidecar (FastAPI on 127.0.0.1, per-launch token)"
         CS[Consent service]
         RS[Recording + live pass]
-        TR[Transcriber<br/>mlx-whisper large-v3]
+        TR[Transcriber<br/>faster-whisper large-v3]
         DZ[Diarizer<br/>Sortformer via mlx-audio]
         AG[Agents<br/>LangGraph]
         FH[FHIR mapper + HL7 validator]
@@ -183,8 +183,8 @@ a laptop gives output a doctor can trust and check.
 
 | Job | Model | Why this one |
 |---|---|---|
-| Speech to text | Whisper large-v3 (`mlx-community/whisper-large-v3-mlx`) | Strong German accuracy and fast on Apple MLX: 29 s of speech in 3 s |
-| Who spoke when | Sortformer 4-speaker (`mlx-community/diar_sortformer_4spk-v1-fp32`) | Runs on MLX next to Whisper, handles up to four people |
+| Speech to text | Faster-Whisper large-v3 (`Systran/faster-whisper-large-v3`) | CTranslate2 runtime, with CPU and CUDA support |
+| Who spoke when | Sortformer 4-speaker (`mlx-community/diar_sortformer_4spk-v1-fp32`) | Runs with mlx-audio, handles up to four people |
 | Extraction and verification | `qwen3:8b` via Ollama | Fits in 16 GB and follows the JSON schema reliably |
 | Tried and dropped | `medgemma:4b` via Ollama | As the verifier it kept only 43% of the correct facts |
 
@@ -346,10 +346,12 @@ validators in `~/Library/Application Support/clinic-dictation/tools/`:
 
 ### 4. Speech models
 
-Nothing to do by hand. The first transcription downloads Whisper large-v3 for
-MLX (about 3 GB) and the Sortformer speaker model (about 0.5 GB) into
+Nothing to do by hand. The first transcription downloads Faster-Whisper
+large-v3 (about 3 GB) and the Sortformer speaker model (about 0.5 GB) into
 `~/Library/Application Support/clinic-dictation/models/`. Once both are present,
 the app starts the sidecar with `HF_HUB_OFFLINE=1` and makes no network requests.
+Faster-Whisper uses a different model format and cache from the old MLX Whisper
+model, so its weights are downloaded separately.
 
 ## Running the app
 
@@ -509,7 +511,7 @@ sidecar/                      Python FastAPI service
   src/clinic_sidecar/
     consent.py                consent gate and append-only log
     recording.py, live.py     recording, crash recovery, live pass
-    transcriber.py            Whisper on a single MLX thread
+    transcriber.py            Faster-Whisper speech recognition
     diarizer.py               Sortformer speaker separation
     speaker_merge.py          words → speakers
     checklist.py              admission topics for the live checklist
@@ -576,7 +578,7 @@ Parts of this project are adapted from
 `sidecar/src/clinic_sidecar/transcriber.py`, `diarizer.py` and `speaker_merge.py`.
 
 Built on [Whisper](https://github.com/openai/whisper) via
-[mlx-whisper](https://github.com/ml-explore/mlx-examples),
+[faster-whisper](https://github.com/SYSTRAN/faster-whisper),
 [Sortformer](https://huggingface.co/nvidia/diar_sortformer_4spk-v1) via
 [mlx-audio](https://github.com/Blaizzy/mlx-audio),
 [LangGraph](https://github.com/langchain-ai/langgraph), [Ollama](https://ollama.com),

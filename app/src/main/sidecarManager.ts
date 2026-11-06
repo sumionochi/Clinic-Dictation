@@ -21,7 +21,7 @@ const MAX_LOG_LINES = 300
 // Hugging Face cache folders and weight files of the models the sidecar uses:
 // transcriber.py FINAL_MODEL and diarizer.py DIARIZATION_MODEL.
 const REQUIRED_MODELS: [cacheDir: string, weights: string][] = [
-  ['models--mlx-community--whisper-large-v3-mlx', 'weights.npz'],
+  ['models--Systran--faster-whisper-large-v3', 'model.bin'],
   ['models--mlx-community--diar_sortformer_4spk-v1-fp32', 'model.safetensors']
 ]
 

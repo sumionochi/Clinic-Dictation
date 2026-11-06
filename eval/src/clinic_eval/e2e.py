@@ -202,7 +202,7 @@ def report_markdown(data: dict) -> str:
     out = [
         f"# End-to-end evaluation, {data['run_at'][:16].replace('T', ' ')}",
         "",
-        f"Speech: Whisper large-v3 (MLX) · speakers: Sortformer · agents and baseline: {data['model']} (Ollama). "
+        f"Speech: Whisper large-v3 · speakers: Sortformer · agents and baseline: {data['model']} (Ollama). "
         "All local on one MacBook Air M5 (16 GB).",
         "",
         "## Per case",
