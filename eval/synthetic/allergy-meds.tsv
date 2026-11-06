@@ -1,4 +1,4 @@
-# voice<TAB>speaker<TAB>text — rendered with macOS `say` by `clinic-eval synth`.
+# voice<TAB>speaker<TAB>text — rendered by `clinic-eval synth`; voice names are used on macOS only.
 # Synthetic smoke test only: it checks the pipeline, it does not stand in for real speech.
 Anna	arzt	Guten Tag, ich bin Doktor Weber. Was führt Sie heute zu uns?
 Anna:low	patient	Ich habe seit drei Tagen starke Brustschmerzen und Atemnot, vor allem beim Treppensteigen.

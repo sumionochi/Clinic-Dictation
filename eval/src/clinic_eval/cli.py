@@ -18,12 +18,11 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from clinic_eval.fixtures import EVAL_DIR, add_case, list_cases, make_synthetic, pcm_from_app, to_pcm16
+from clinic_eval.fixtures import APP_MODELS_DIR, EVAL_DIR, add_case, list_cases, make_synthetic, pcm_from_app, to_pcm16
 from clinic_eval.metrics import CaseScore, Summary, score_case, score_speakers, summarize
 from clinic_eval.normalize import load_terms
 
 RESULTS_DIR = EVAL_DIR / "results"
-APP_MODELS_DIR = Path.home() / "Library" / "Application Support" / "clinic-dictation" / "models"
 
 
 def _pct(x: float | None) -> str:

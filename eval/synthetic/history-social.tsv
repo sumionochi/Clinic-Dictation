@@ -1,4 +1,4 @@
-# voice<TAB>speaker<TAB>text — rendered with macOS `say` by `clinic-eval synth`.
+# voice<TAB>speaker<TAB>text — rendered by `clinic-eval synth`; voice names are used on macOS only.
 # Synthetic smoke test only: it checks the pipeline, it does not stand in for real speech.
 Anna	arzt	Welche Vorerkrankungen sind bei Ihnen bekannt?
 Anna:low	patient	Ich habe Bluthochdruck und Diabetes mellitus, und vor zwei Jahren hatte ich einen Herzinfarkt.

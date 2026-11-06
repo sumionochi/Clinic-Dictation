@@ -83,3 +83,11 @@ def test_roleplay_kit_is_well_formed() -> None:
     assert {r[0] for r in rows} == {"arzt", "patient", "begleitung"}
     gold = json.loads(script.with_name("roleplay-01-atemnot.gold.json").read_text(encoding="utf-8"))
     assert len(gold["facts"]) >= 20 and gold["contradictions"] == ["Torasemid"]
+
+
+def test_app_user_data_dir_uses_windows_appdata(monkeypatch, tmp_path) -> None:
+    import clinic_eval.fixtures as fixtures
+
+    monkeypatch.setattr(fixtures.sys, "platform", "win32")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
+    assert fixtures._app_user_data_dir() == tmp_path / "Roaming" / "clinic-dictation"

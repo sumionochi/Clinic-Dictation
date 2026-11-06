@@ -37,12 +37,11 @@ from clinic_eval.extraction import (
     score_facts,
     score_verifier,
 )
-from clinic_eval.fixtures import EVAL_DIR, Case, list_cases
+from clinic_eval.fixtures import APP_MODELS_DIR, EVAL_DIR, Case, list_cases
 from clinic_eval.metrics import score_case, score_speakers
 from clinic_eval.normalize import load_terms
 
 RESULTS_DIR = EVAL_DIR / "results"
-APP_MODELS_DIR = Path.home() / "Library" / "Application Support" / "clinic-dictation" / "models"
 
 
 def gold_path(case: Case) -> Path | None:
