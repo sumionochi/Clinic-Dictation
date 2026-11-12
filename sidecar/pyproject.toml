@@ -21,6 +21,8 @@ dependencies = [
     # Speech everywhere else: faster-whisper (NVIDIA GPU or CPU) and sherpa-onnx diarization (CPU).
     "faster-whisper>=1.2.1; sys_platform != 'darwin' or platform_machine != 'arm64'",
     "sherpa-onnx>=2.0.1; sys_platform != 'darwin' or platform_machine != 'arm64'",
+    # Windows has no system time zone database; the document dates need Europe/Berlin.
+    "tzdata>=2025.2; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
