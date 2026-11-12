@@ -5,8 +5,10 @@ import { Separator } from '@/components/ui/separator'
 import { DevSettings } from '@/components/DevSettings'
 import { LanguageSelect } from '@/components/LanguageSelect'
 import { SystemStatus } from '@/components/SystemStatus'
+import { ThemeToggle } from '@/components/ThemeToggle'
 import { I18nContext, initialLanguage, makeI18n, rememberLanguage } from '@/i18n/i18n'
 import { ConsultationContext, type Consultation } from '@/lib/consultation'
+import { initialTheme, rememberTheme, type Theme } from '@/lib/theme'
 import { SCREENS, type ScreenId } from '@/screens/screens'
 import type { UiLanguage } from '@shared/sidecar'
 
@@ -14,6 +16,7 @@ function App(): React.JSX.Element {
   const [active, setActive] = useState<ScreenId>('consent')
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [lang, setLang] = useState<UiLanguage>(initialLanguage)
+  const [theme, setTheme] = useState<Theme>(initialTheme)
   const ActiveScreen = SCREENS.find((s) => s.id === active)!.component
   const consultation = useMemo<Consultation>(
     () => ({ sessionId, setSessionId, goTo: setActive }),
@@ -26,6 +29,12 @@ function App(): React.JSX.Element {
     document.documentElement.lang = lang
     rememberLanguage(lang)
   }, [lang])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    document.documentElement.style.colorScheme = theme
+    rememberTheme(theme)
+  }, [theme])
 
   return (
     <I18nContext.Provider value={i18n}>
@@ -42,7 +51,15 @@ function App(): React.JSX.Element {
                 </div>
                 {import.meta.env.DEV && <DevSettings />}
               </div>
-              <LanguageSelect />
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <LanguageSelect />
+                </div>
+                <ThemeToggle
+                  theme={theme}
+                  onToggle={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
+                />
+              </div>
             </div>
             <Separator />
             <nav className="flex flex-col gap-1 p-2">

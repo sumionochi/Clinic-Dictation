@@ -2,7 +2,7 @@
 
 For each case in eval/fixtures/ that has audio, reference.tsv and gold facts:
 
-    audio ──Whisper──► transcript ──Sortformer──► speakers ──agents──► facts
+    audio ──Whisper──► transcript ──pyannote──► speakers ──agents──► facts
       │                    │                          │                  │
       time              WER, terms,               speaker            precision, recall,
                         negations                 accuracy           flips, contradictions,
@@ -106,7 +106,7 @@ def run(case_names: list[str] | None, model: str, language: str | None, with_ref
     from clinic_sidecar.agents.graph import extract_facts
     from clinic_sidecar.agents.llm import OllamaLLM
     from clinic_sidecar.agents.schema import TranscriptLine
-    from clinic_sidecar.diarizer import SortformerDiarizer
+    from clinic_sidecar.diarizer import PyannoteDiarizer
     from clinic_sidecar.speaker_merge import split_by_speaker
     from clinic_sidecar.transcriber import TranscriptionWorker, WhisperTranscriber
 
@@ -115,7 +115,7 @@ def run(case_names: list[str] | None, model: str, language: str | None, with_ref
         raise SystemExit("No case has audio, reference.tsv and gold facts. See eval/README.md.")
     terms = load_terms(EVAL_DIR / "terms" / "medical_de.txt")
     negations = load_terms(EVAL_DIR / "terms" / "negation_de.txt")
-    transcriber, diarizer, worker = WhisperTranscriber(), SortformerDiarizer(), TranscriptionWorker()
+    transcriber, diarizer, worker = WhisperTranscriber(), PyannoteDiarizer(), TranscriptionWorker()
     silence = np.zeros(16_000, dtype=np.float32)
     worker.submit(lambda: (transcriber.transcribe(silence, language), diarizer.diarize(silence))).result()
 
@@ -202,7 +202,7 @@ def report_markdown(data: dict) -> str:
     out = [
         f"# End-to-end evaluation, {data['run_at'][:16].replace('T', ' ')}",
         "",
-        f"Speech: Whisper large-v3 · speakers: Sortformer · agents and baseline: {data['model']} (Ollama). "
+        f"Speech: Whisper large-v3 · speakers: pyannote community-1 · agents and baseline: {data['model']} (Ollama). "
         "All local on one MacBook Air M5 (16 GB).",
         "",
         "## Per case",

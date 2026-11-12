@@ -91,7 +91,7 @@ class RecordService:
         self.validator = validator
         self.pdf_to_pdfa = pdf_to_pdfa
         self.pdfa_validator = pdfa_validator
-        # LLM calls go over HTTP to Ollama, so they do not need the MLX thread.
+        # LLM calls go over HTTP to Ollama, so they do not need the speech worker.
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="agents")
         self._recover()
 

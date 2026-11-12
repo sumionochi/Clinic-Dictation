@@ -76,11 +76,11 @@ every decision to the doctor:
 | **Consent** | Everyone in the room, the doctor included, is added by role (no names) and answers *agrees*, *declines* or *cannot consent*. Recording is unlocked only when all have agreed. The consent log is append-only. |
 | **Recording** | 16 kHz audio from the microphone is saved to disk in small chunks as you speak. Pausing stops recording completely. Consent is checked again on every chunk, and a recording that was cut off by a crash can still be transcribed. |
 | **Live help** | While recording, a quick transcript is made every ~20 seconds. A checklist shows which admission topics (complaint, onset, medication, allergies, history, operations, smoking and alcohol, living situation) have not come up yet. |
-| **Transcription** | Faster-Whisper large-v3 transcribes German, English or mixed-language speech. Sortformer tells up to four speakers apart, and the doctor matches each voice to a person present. |
+| **Transcription** | Faster-Whisper large-v3 transcribes German, English or mixed-language speech. pyannote.audio separates speakers, and the doctor matches each voice to a person present. |
 | **Drafting** | Local agents (LangGraph + Ollama, `qwen3:8b`) extract facts with quoted evidence. A deterministic check confirms each quote is really in the transcript, and a verifier agent checks each fact again. Contradictions ("takes Apixaban" … "stopped Apixaban") are flagged for the doctor. |
 | **Review** | Facts are grouped by section, each marked *yes*, *no (denied)* or *previously*. Clicking a line reference highlights the exact words in the transcript. The doctor edits, removes or restores facts, then approves. Approving deletes the audio. |
 | **Export** | A **FHIR R4 document Bundle**, checked by the official HL7 validator, with a Provenance resource quoting the transcript for every fact. Also a **German PDF/A-2b document**, checked by veraPDF, with the consents, all facts with their quotes, open questions and the log of the doctor's changes. |
-| **Language** | The interface switches between English and German from the sidebar. The consent statement is always shown in both languages, and the exported document is always German. |
+| **Language and theme** | Switch between English/German and light/dark mode from the sidebar. The consent statement is always shown in both languages, and the exported document is always German. |
 
 ## What it deliberately does not do
 
@@ -101,7 +101,7 @@ every decision to the doctor:
 ```mermaid
 flowchart LR
     A[Consent<br/>everyone agrees] --> B[Session<br/>record · live checklist]
-    B --> C[Transcribe<br/>Whisper + Sortformer]
+    B --> C[Transcribe<br/>Whisper + pyannote.audio]
     C --> D[Match voices<br/>to people present]
     D --> E[Draft record<br/>extract → evidence check → verify]
     E --> F[Review<br/>edit · remove · restore]
@@ -127,7 +127,7 @@ flowchart TB
         CS[Consent service]
         RS[Recording + live pass]
         TR[Transcriber<br/>faster-whisper large-v3]
-        DZ[Diarizer<br/>Sortformer via mlx-audio]
+        DZ[Diarizer<br/>pyannote.audio community-1]
         AG[Agents<br/>LangGraph]
         FH[FHIR mapper + HL7 validator]
         DOC[Document render + PDF/A + veraPDF]
@@ -153,10 +153,10 @@ on a random free port with a fresh bearer token at every launch and stops it on
 quit. If the app is killed, the sidecar notices within two seconds and exits on
 its own.
 
-- **Speech:** MLX work runs on a single dedicated thread. In *Several / detect*
-  mode, Whisper detects the language of each line, so English answers in a German
-  conversation are not translated. Speaker labels come from merging
-  Sortformer's turns with Whisper's word timestamps.
+- **Speech:** In *Several / detect* mode, Whisper detects the language of each
+  line, so English answers in a German conversation are not translated.
+  Speaker labels come from merging
+  pyannote.audio's exclusive speaker turns with Whisper's word timestamps.
 - **Agents** (`agents/graph.py`): *extract* (facts plus quotes) →
   *evidence check* (deterministic; moves a miscounted line reference to the nearby
   line that really holds the quote) → *contradiction check* → *verify* (one call
@@ -184,7 +184,7 @@ a laptop gives output a doctor can trust and check.
 | Job | Model | Why this one |
 |---|---|---|
 | Speech to text | Faster-Whisper large-v3 (`Systran/faster-whisper-large-v3`) | CTranslate2 runtime, with CPU and CUDA support |
-| Who spoke when | Sortformer 4-speaker (`mlx-community/diar_sortformer_4spk-v1-fp32`) | Runs with mlx-audio, handles up to four people |
+| Who spoke when | pyannote.audio `community-1` (`pyannote/speaker-diarization-community-1`) | Local PyTorch pipeline; CPU-capable and uses exclusive speaker turns |
 | Extraction and verification | `qwen3:8b` via Ollama | Fits in 16 GB and follows the JSON schema reliably |
 | Tried and dropped | `medgemma:4b` via Ollama | As the verifier it kept only 43% of the correct facts |
 
@@ -198,10 +198,8 @@ a laptop gives output a doctor can trust and check.
   their last two seconds, so words are rarely cut in half (`live.py`). The live
   pass reached the same word error rate as the final pass on the test cases.
 - **Speaker labels per word.** Whisper's word timestamps are matched with
-  Sortformer's speaker turns, and a single word that flips speaker mid-sentence
-  is smoothed back (`speaker_merge.py`).
-- **One MLX thread.** All MLX work runs on one dedicated thread, because two
-  threads using MLX at once crash it.
+  pyannote.audio's exclusive speaker turns, and a single word that flips speaker
+  mid-sentence is smoothed back (`speaker_merge.py`).
 
 **Agent pipeline**
 
@@ -280,7 +278,7 @@ prototype is not certified for clinical use.
 
 | | Version | Notes |
 |---|---|---|
-| macOS on Apple silicon | developed on a MacBook Air M5, 16 GB | MLX needs Apple silicon |
+| macOS / WSL2 | Developed on macOS; WSL2 is supported for Linux development with WSLg | Speech models run locally with CPU-capable runtimes |
 | Node.js | 22.12 or newer (pinned in `.nvmrc`) | for Electron 44 |
 | [uv](https://docs.astral.sh/uv/) | recent | installs Python 3.13 and the sidecar's packages |
 | [Ollama](https://ollama.com) | recent | runs the local language model |
@@ -346,12 +344,88 @@ validators in `~/Library/Application Support/clinic-dictation/tools/`:
 
 ### 4. Speech models
 
-Nothing to do by hand. The first transcription downloads Faster-Whisper
-large-v3 (about 3 GB) and the Sortformer speaker model (about 0.5 GB) into
-`~/Library/Application Support/clinic-dictation/models/`. Once both are present,
-the app starts the sidecar with `HF_HUB_OFFLINE=1` and makes no network requests.
-Faster-Whisper uses a different model format and cache from the old MLX Whisper
-model, so its weights are downloaded separately.
+The pyannote `community-1` model requires accepting its conditions (and any
+referenced model conditions) on Hugging Face and a read access token. Create a
+token at <https://huggingface.co/settings/tokens>, then export it before
+launching the app (never put it in source control):
+
+```bash
+export HF_TOKEN=hf_...
+```
+
+The first transcription downloads Faster-Whisper large-v3 (about 3 GB); the
+first diarization downloads the pyannote speaker pipeline and its component
+models (about 0.5 GB) into
+`~/Library/Application Support/clinic-dictation/models/`. Once all model files
+are cached, the app starts the sidecar with `HF_HUB_OFFLINE=1` and makes no
+model-network requests.
+
+### WSL2 development
+
+These are additional Linux-on-Windows steps for running the development app
+under WSL2. Install a WSL distribution with WSLg enabled so Electron can open
+its desktop window. Keep the repository in the WSL filesystem (for example
+`~/Code/Clinic-Dictation`), not under `/mnt/c`.
+
+Install nvm in WSL if it is not already installed, then load it into the
+current shell:
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.bashrc
+```
+
+From the repository root, install the Node version pinned by `.nvmrc` and
+confirm this shell is using Linux Node rather than Windows Node:
+
+```bash
+nvm install
+nvm use
+which node
+node -v
+```
+
+`which node` should point inside `/home/<you>/.nvm/`, and `node -v` should
+report `v22.22.0`. Electron also needs these runtime libraries on Ubuntu/WSL:
+
+```bash
+sudo apt update
+sudo apt install -y libnspr4 libnss3 libasound2t64
+```
+
+If Electron reports another missing shared library, check with
+`ldd app/node_modules/electron/dist/electron | grep "not found"` and install the
+corresponding Ubuntu package.
+
+Run the app dependencies and sidecar setup from the repository root:
+
+```bash
+cd sidecar && uv sync && cd ..
+cd app && npm install
+```
+
+Accept the pyannote model conditions on Hugging Face, then export a read token
+in the same WSL shell that will launch Electron:
+
+```bash
+export HF_TOKEN=hf_...
+```
+
+Install Ollama for Linux in WSL if needed. Keep it running in one WSL terminal:
+
+```bash
+curl -fsSL https://ollama.com/install.sh | sh
+ollama serve
+```
+
+In another WSL terminal, pull the language model and start the app:
+
+```bash
+ollama pull qwen3:8b
+cd ~/Code/Clinic-Dictation/app
+nvm use
+npm run dev
+```
 
 ## Running the app
 
@@ -490,7 +564,7 @@ Everything is under `~/Library/Application Support/clinic-dictation/`:
 |---|---|
 | `data/clinic.sqlite` | Sessions, participants, consent log, transcripts, speakers, records (SQLite with WAL, schema versions via `PRAGMA user_version`) |
 | `data/audio/<id>.pcm` | Raw audio while a record is not yet approved |
-| `models/` | Whisper and Sortformer weights (Hugging Face cache) |
+| `models/` | Faster-Whisper and pyannote weights (Hugging Face cache) |
 | `tools/` | `validator_cli.jar` and `verapdf/` |
 
 To start completely fresh, quit the app and delete the `data/` folder.
@@ -512,7 +586,7 @@ sidecar/                      Python FastAPI service
     consent.py                consent gate and append-only log
     recording.py, live.py     recording, crash recovery, live pass
     transcriber.py            Faster-Whisper speech recognition
-    diarizer.py               Sortformer speaker separation
+    diarizer.py               pyannote.audio speaker diarization
     speaker_merge.py          words → speakers
     checklist.py              admission topics for the live checklist
     agents/                   LangGraph pipeline, prompts, evidence check, baseline
@@ -541,6 +615,7 @@ For faster drafting on 16 GB machines, Ollama works well with
 |---|---|
 | *Drafting failed* mentioning Ollama | Start `ollama serve` and make sure `qwen3:8b` is pulled. |
 | Engine shows *Error* | Check that `uv sync` ran in `sidecar/`, then press *Retry* in the sidebar. |
+| Speaker labels are missing | Accept the pyannote model conditions and launch the app with a valid `HF_TOKEN`. |
 | Microphone *Blocked* | System Settings → Privacy & Security → Microphone → allow the app (or your terminal, in development). |
 | An English answer comes out in German | Choose *Several / detect* as the spoken language. A fixed language makes Whisper translate into it. |
 | Approve fails with a validator message | Check that Java 17+ and `tools/validator_cli.jar` exist; the first run needs internet once for the FHIR definitions. |
@@ -556,7 +631,8 @@ For faster drafting on 16 GB machines, Ollama works well with
   patient's own.
 - **Small, slow and nondeterministic.** An 8B local model needs minutes per
   consultation, and its results vary slightly between runs.
-- **Mac only.** MLX ties speech recognition to Apple silicon.
+- **Platform coverage.** The app's current setup and export workflow are
+  documented for macOS; the speech models themselves use CPU-capable runtimes.
 - **No German profiles yet.** FHIR is validated against R4 core, not against
   German base profiles or ISiK, and the record is not linked to a patient.
 
@@ -579,8 +655,9 @@ Parts of this project are adapted from
 
 Built on [Whisper](https://github.com/openai/whisper) via
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper),
-[Sortformer](https://huggingface.co/nvidia/diar_sortformer_4spk-v1) via
-[mlx-audio](https://github.com/Blaizzy/mlx-audio),
+[pyannote.audio](https://github.com/pyannote/pyannote-audio) and its
+[`community-1` speaker-diarization
+pipeline](https://huggingface.co/pyannote/speaker-diarization-community-1),
 [LangGraph](https://github.com/langchain-ai/langgraph), [Ollama](https://ollama.com),
 [Qwen3](https://github.com/QwenLM/Qwen3), the
 [HL7 FHIR validator](https://github.com/hapifhir/org.hl7.fhir.core),

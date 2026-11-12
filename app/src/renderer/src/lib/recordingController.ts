@@ -76,10 +76,12 @@ function queueUpload(): Promise<void> {
 export async function startRecording(sessionId: string, language: Language | null): Promise<void> {
   if (state.phase !== 'idle') return
   set({ ...IDLE, phase: 'starting', sessionId })
+  pending = []
+  pendingSamples = 0
+  rejected = false
+  let startupMicError: string | null = null
   try {
-    const recording = await recordingsApi.start(sessionId, language)
-    rejected = false
-    set({ recordingId: recording.id })
+    console.log('startRecording called')
     mic = new MicRecorder({
       onAudio: (chunk) => {
         pending.push(chunk)
@@ -87,13 +89,31 @@ export async function startRecording(sessionId: string, language: Language | nul
         // Send about once a second.
         if (pendingSamples >= SAMPLE_RATE) void queueUpload()
       },
-      onLevel: (level) => set({ level })
+      onLevel: (level) => set({ level }),
+      onError: (message) => {
+        if (state.phase === 'starting') {
+          startupMicError = message
+        } else if (state.phase === 'recording' || state.phase === 'paused') {
+          void stopRecording(message)
+        }
+      }
     })
     await mic.start()
+    if (startupMicError) throw new Error(startupMicError)
+    const recording = await recordingsApi.start(sessionId, language)
+    set({ recordingId: recording.id })
+    if (startupMicError) {
+      await queueUpload()
+      await recordingsApi.stop(sessionId, recording.id)
+      throw new Error(startupMicError)
+    }
+    void queueUpload()
     set({ phase: 'recording' })
   } catch (e) {
     await mic?.stop()
     mic = null
+    pending = []
+    pendingSamples = 0
     set({ ...IDLE, error: e instanceof Error ? e.message : String(e) })
   }
 }

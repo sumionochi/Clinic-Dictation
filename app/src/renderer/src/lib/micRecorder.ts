@@ -7,27 +7,41 @@ export interface MicRecorderEvents {
   onAudio: (pcm: Int16Array) => void
   /** RMS level of the latest chunk, 0..1. */
   onLevel: (level: number) => void
+  onError: (message: string) => void
 }
 
 export class MicRecorder {
   private stream: MediaStream | null = null
   private ctx: AudioContext | null = null
   private node: AudioWorkletNode | null = null
+  private pulseCapture = false
+  private paused = false
+  private removeAudioListener: (() => void) | null = null
+  private removeErrorListener: (() => void) | null = null
 
   constructor(private readonly events: MicRecorderEvents) {}
 
   async start(): Promise<void> {
     try {
-      // Raw microphone: echo cancellation, noise suppression and auto gain
-      // change the signal in ways that hurt speech recognition.
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false
-        }
+      this.removeAudioListener = window.api.mic.onAudio((data) => {
+        if (this.paused) return
+        const pcm = new Int16Array(data)
+        this.events.onAudio(pcm)
+        let sum = 0
+        for (const sample of pcm) sum += sample * sample
+        this.events.onLevel(pcm.length ? Math.sqrt(sum / pcm.length) / 32768 : 0)
       })
+      this.removeErrorListener = window.api.mic.onCaptureError((message) => {
+        this.events.onError(`PulseAudio microphone capture failed: ${message}`)
+      })
+      this.pulseCapture = await window.api.mic.startCapture()
+      if (this.pulseCapture) return
+
+      this.removeAudioListener()
+      this.removeAudioListener = null
+      this.removeErrorListener()
+      this.removeErrorListener = null
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const nativeRate = this.stream.getAudioTracks()[0].getSettings().sampleRate || 48_000
       this.ctx = new AudioContext({ sampleRate: nativeRate })
       await this.ctx.audioWorklet.addModule('./pcm-recorder-worklet.js')
@@ -42,21 +56,37 @@ export class MicRecorder {
       // Not connected to the speakers: we only listen, never play back.
       this.ctx.createMediaStreamSource(this.stream).connect(this.node)
     } catch (err) {
+      console.error('Error starting MicRecorder', err)
       await this.stop()
       throw err
     }
   }
 
   pause(): void {
+    this.paused = true
+    if (this.pulseCapture) {
+      this.events.onLevel(0)
+      return
+    }
     this.node?.port.postMessage({ type: 'pause' })
     this.events.onLevel(0)
   }
 
   resume(): void {
+    this.paused = false
+    if (this.pulseCapture) return
     this.node?.port.postMessage({ type: 'resume' })
   }
 
   async stop(): Promise<void> {
+    this.removeAudioListener?.()
+    this.removeAudioListener = null
+    this.removeErrorListener?.()
+    this.removeErrorListener = null
+    if (this.pulseCapture) {
+      await window.api.mic.stopCapture()
+      this.pulseCapture = false
+    }
     if (this.node) {
       this.node.port.onmessage = null
       this.node.disconnect()

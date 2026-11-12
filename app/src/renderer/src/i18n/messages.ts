@@ -13,6 +13,8 @@ export const en = {
   // App shell
   'app.tagline': 'Local only',
   'app.language': 'Language',
+  'app.theme.dark': 'Switch to dark mode',
+  'app.theme.light': 'Switch to light mode',
   'dev.settings': 'Developer options',
   'dev.demo': 'Synthetic demo data',
   'dev.demoHint':
@@ -242,6 +244,8 @@ export type MessageKey = keyof typeof en
 export const de: Record<MessageKey, string> = {
   'app.tagline': 'Nur lokal',
   'app.language': 'Sprache',
+  'app.theme.dark': 'Dunkelmodus aktivieren',
+  'app.theme.light': 'Hellmodus aktivieren',
   'dev.settings': 'Entwickleroptionen',
   'dev.demo': 'Synthetische Demodaten',
   'dev.demoHint':

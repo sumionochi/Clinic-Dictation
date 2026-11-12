@@ -48,7 +48,7 @@ def seed_demo_consultation(db: Database, consent: ConsentService, records: Recor
                 _now(),
                 _now(),
                 "Systran/faster-whisper-large-v3",
-                "mlx-community/diar_sortformer_4spk-v1-fp32",
+                "pyannote/speaker-diarization-community-1",
             ),
         )
         conn.executemany(

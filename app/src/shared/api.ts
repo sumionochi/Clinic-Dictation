@@ -29,5 +29,10 @@ export interface Api {
     getStatus: () => Promise<MicStatus>
     /** Shows the macOS microphone prompt the first time it is called. */
     request: () => Promise<MicStatus>
+    /** Starts PulseAudio capture on Linux; returns false on other platforms. */
+    startCapture: () => Promise<boolean>
+    stopCapture: () => Promise<void>
+    onAudio: (callback: (pcm: ArrayBuffer) => void) => () => void
+    onCaptureError: (callback: (message: string) => void) => () => void
   }
 }

@@ -1,27 +1,22 @@
 # Adapted from TranscriptionSuite (https://github.com/homelab-00/TranscriptionSuite) —
-# server/backend/core/sortformer_engine.py: Sortformer via mlx-audio, streaming in 5 s
-# chunks so memory stays bounded on long recordings.
-"""Who spoke when, with NVIDIA Sortformer (up to 4 speakers) on Apple Silicon.
+# server/backend/core/sortformer_engine.py; the speaker-renumbering helper is retained.
+"""Who spoke when, using pyannote.audio's local community diarization pipeline."""
 
-Like the transcriber, this must run on the transcription worker thread: MLX
-binds GPU streams to the thread that created them.
-"""
-
+import os
 from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
 
-DIARIZATION_MODEL = "mlx-community/diar_sortformer_4spk-v1-fp32"
-CHUNK_SECONDS = 5.0
-THRESHOLD = 0.5
+DIARIZATION_MODEL = "pyannote/speaker-diarization-community-1"
+SAMPLE_RATE = 16_000
 
 
 @dataclass
 class SpeakerTurn:
     start: float
     end: float
-    speaker: str  # "S1".."S4", in order of first appearance
+    speaker: str  # "S1", "S2", … in order of first appearance
 
 
 class Diarizer(Protocol):
@@ -30,28 +25,41 @@ class Diarizer(Protocol):
     def diarize(self, audio: np.ndarray) -> list[SpeakerTurn]: ...
 
 
-class SortformerDiarizer:
+class PyannoteDiarizer:
     def __init__(self, model_name: str = DIARIZATION_MODEL) -> None:
         self.model_name = model_name
-        self._model = None
+        self._pipeline = None
 
     def diarize(self, audio: np.ndarray) -> list[SpeakerTurn]:
-        if self._model is None:
-            from mlx_audio.vad import load  # imported here so it loads on the worker thread
+        if audio.size == 0:
+            return []
 
-            self._model = load(self.model_name)
-        raw = []
-        for result in self._model.generate_stream(
-            audio, sample_rate=16_000, chunk_duration=CHUNK_SECONDS, threshold=THRESHOLD
-        ):
-            raw.extend(result.segments)
-        try:
-            import mlx.core as mx
+        pipeline = self._get_pipeline()
+        import torch
 
-            mx.clear_cache()
-        except Exception:  # noqa: BLE001 - only frees memory sooner
-            pass
-        return renumber([SpeakerTurn(float(s.start), float(s.end), str(s.speaker)) for s in raw])
+        waveform = torch.from_numpy(np.ascontiguousarray(audio, dtype=np.float32)).unsqueeze(0)
+        output = pipeline({"waveform": waveform, "sample_rate": SAMPLE_RATE})
+        annotation = getattr(output, "exclusive_speaker_diarization", None)
+        if annotation is None:
+            annotation = output.speaker_diarization
+        turns = [
+            SpeakerTurn(float(segment.start), float(segment.end), str(speaker))
+            for segment, _, speaker in annotation.itertracks(yield_label=True)
+        ]
+        return renumber(turns)
+
+    def _get_pipeline(self):
+        if self._pipeline is None:
+            token = os.environ.get("HF_TOKEN")
+            if not token:
+                raise RuntimeError(
+                    "Speaker diarization requires HF_TOKEN. Accept the model conditions for "
+                    f"{self.model_name} on Hugging Face, then set a read token in HF_TOKEN."
+                )
+            from pyannote.audio import Pipeline
+
+            self._pipeline = Pipeline.from_pretrained(self.model_name, token=token)
+        return self._pipeline
 
 
 def renumber(turns: list[SpeakerTurn]) -> list[SpeakerTurn]:

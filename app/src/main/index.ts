@@ -6,7 +6,13 @@ import icon from '../../resources/icon.png?asset'
 
 import { SAVE_DIALOG, dialogLanguage } from './dialogText'
 import { savePdfDocument } from './documentExport'
-import { getMicStatus, requestMicAccess, restrictWebPermissions } from './microphone'
+import {
+  getMicStatus,
+  requestMicAccess,
+  restrictWebPermissions,
+  startPulseCapture,
+  stopPulseCapture
+} from './microphone'
 import { SidecarManager } from './sidecarManager'
 import type { UiLanguage } from '../shared/sidecar'
 
@@ -46,6 +52,8 @@ function registerIpc(): void {
   )
   ipcMain.handle('mic:getStatus', () => getMicStatus())
   ipcMain.handle('mic:request', () => requestMicAccess())
+  ipcMain.handle('mic:startCapture', (event) => startPulseCapture(event.sender))
+  ipcMain.handle('mic:stopCapture', (event) => stopPulseCapture(event.sender.id))
 }
 
 /** Fetches the approved document from the sidecar and writes it where the doctor chooses. */

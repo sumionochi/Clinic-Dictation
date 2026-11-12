@@ -23,7 +23,7 @@ from clinic_sidecar.agents.llm import LLM, OllamaLLM
 from clinic_sidecar.consent import Conflict, ConsentService, NotFound
 from clinic_sidecar.db import Database
 from clinic_sidecar.demo import seed_demo_consultation
-from clinic_sidecar.diarizer import Diarizer, SortformerDiarizer
+from clinic_sidecar.diarizer import Diarizer, PyannoteDiarizer
 from clinic_sidecar.fhir.validator import ValidationReport, validate
 from clinic_sidecar.record import RecordService
 from clinic_sidecar.recording import RecordingService
@@ -92,7 +92,7 @@ def create_app(
         data_dir,
         app.state.consent,
         transcriber or WhisperTranscriber(),
-        diarizer or SortformerDiarizer(),
+        diarizer or PyannoteDiarizer(),
         app.state.worker,
     )
     app.state.records = RecordService(

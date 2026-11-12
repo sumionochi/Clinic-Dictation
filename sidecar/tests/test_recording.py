@@ -30,7 +30,7 @@ class FakeTranscriber:
 
 
 class FakeDiarizer:
-    model_name = "fake-sortformer"
+    model_name = "fake-diarizer"
 
     def __init__(self, fail: bool = False) -> None:
         self.fail = fail
@@ -202,7 +202,7 @@ def test_segments_get_speakers(tmp_path) -> None:
     client, _ = make_client(tmp_path)
     _, _, body = finished_recording(client)
     assert [s["speaker"] for s in body["segments"]] == ["S1", "S2"]
-    assert body["diarization_model"] == "fake-sortformer"
+    assert body["diarization_model"] == "fake-diarizer"
     assert [(v["speaker"], v["name"], v["participant_id"]) for v in body["speakers"]] == [
         ("S1", "Speaker 1", None),
         ("S2", "Speaker 2", None),

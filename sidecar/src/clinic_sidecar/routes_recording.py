@@ -26,11 +26,15 @@ def _service(request: Request) -> RecordingService:
 
 @router.get("/recording")
 def get_recording(session_id: str, request: Request) -> RecordingView | None:
+    print( _service(request).get(session_id))
+    print("get_recording called")
     return _service(request).get(session_id)
 
 
 @router.get("/recording/live")
 def get_live(session_id: str, request: Request) -> LiveView | None:
+
+    print("get_live called")
     return _service(request).live(session_id)
 
 

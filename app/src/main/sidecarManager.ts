@@ -18,11 +18,13 @@ const STARTUP_TIMEOUT_MS = 30_000
 const HEALTH_POLL_MS = 250
 const STOP_TIMEOUT_MS = 5_000
 const MAX_LOG_LINES = 300
-// Hugging Face cache folders and weight files of the models the sidecar uses:
+// Hugging Face cache folders and files required by the models the sidecar uses:
 // transcriber.py FINAL_MODEL and diarizer.py DIARIZATION_MODEL.
-const REQUIRED_MODELS: [cacheDir: string, weights: string][] = [
+const REQUIRED_MODELS: [cacheDir: string, requiredFile: string][] = [
   ['models--Systran--faster-whisper-large-v3', 'model.bin'],
-  ['models--mlx-community--diar_sortformer_4spk-v1-fp32', 'model.safetensors']
+  ['models--pyannote--speaker-diarization-community-1', 'config.yaml'],
+  ['models--pyannote--segmentation-3.0', 'pytorch_model.bin'],
+  ['models--pyannote--wespeaker-voxceleb-resnet34-LM', 'pytorch_model.bin']
 ]
 
 export class SidecarManager {
@@ -53,8 +55,8 @@ export class SidecarManager {
     }
 
     const modelsDir = path.join(app.getPath('userData'), 'models')
-    const modelCached = REQUIRED_MODELS.every(([dir, weights]) =>
-      isModelDownloaded(path.join(modelsDir, 'hub', dir), weights)
+    const modelCached = REQUIRED_MODELS.every(([dir, requiredFile]) =>
+      isModelDownloaded(path.join(modelsDir, 'hub', dir), requiredFile)
     )
     const port = await findFreePort()
     this.token = randomBytes(32).toString('hex')

@@ -27,7 +27,19 @@ const api: Api = {
   },
   mic: {
     getStatus: () => ipcRenderer.invoke('mic:getStatus'),
-    request: () => ipcRenderer.invoke('mic:request')
+    request: () => ipcRenderer.invoke('mic:request'),
+    startCapture: () => ipcRenderer.invoke('mic:startCapture'),
+    stopCapture: () => ipcRenderer.invoke('mic:stopCapture'),
+    onAudio: (callback) => {
+      const listener = (_event: IpcRendererEvent, pcm: ArrayBuffer): void => callback(pcm)
+      ipcRenderer.on('mic:audio', listener)
+      return () => ipcRenderer.removeListener('mic:audio', listener)
+    },
+    onCaptureError: (callback) => {
+      const listener = (_event: IpcRendererEvent, message: string): void => callback(message)
+      ipcRenderer.on('mic:captureError', listener)
+      return () => ipcRenderer.removeListener('mic:captureError', listener)
+    }
   }
 }
 

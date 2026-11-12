@@ -55,7 +55,7 @@ def cmd_run(args: argparse.Namespace) -> None:
         os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
     import numpy as np
-    from clinic_sidecar.diarizer import SortformerDiarizer
+    from clinic_sidecar.diarizer import PyannoteDiarizer
     from clinic_sidecar.live import live_transcript
     from clinic_sidecar.speaker_merge import split_by_speaker
     from clinic_sidecar.transcriber import FINAL_MODEL, TranscriptionWorker, WhisperTranscriber
@@ -67,7 +67,7 @@ def cmd_run(args: argparse.Namespace) -> None:
     negations = load_terms(EVAL_DIR / "terms" / "negation_de.txt")
     model = args.model or FINAL_MODEL
     transcriber = WhisperTranscriber(model)
-    diarizer = None if args.no_speakers else SortformerDiarizer()
+    diarizer = None if args.no_speakers else PyannoteDiarizer()
     worker = TranscriptionWorker()
     language = None if args.language == "auto" else args.language
 
