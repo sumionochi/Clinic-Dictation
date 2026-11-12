@@ -1,4 +1,12 @@
-import type { HttpMethod, MicStatus, SidecarResponse, SidecarState, UiLanguage } from './sidecar'
+import type {
+  EngineSettingsInput,
+  EngineSettingsView,
+  HttpMethod,
+  MicStatus,
+  SidecarResponse,
+  SidecarState,
+  UiLanguage
+} from './sidecar'
 
 /** What the preload script exposes to the renderer as `window.api`. */
 export interface Api {
@@ -9,6 +17,9 @@ export interface Api {
     call: (method: HttpMethod, route: string, body?: unknown) => Promise<SidecarResponse>
     /** Subscribes to status changes; returns an unsubscribe function. */
     onState: (callback: (state: SidecarState) => void) => () => void
+    getSettings: () => Promise<EngineSettingsView>
+    /** Saves where the engine runs, then restarts or reconnects. */
+    setSettings: (settings: EngineSettingsInput) => Promise<EngineSettingsView>
   }
   recording: {
     /** Appends 16 kHz 16-bit mono PCM to a recording; the sidecar saves it before answering. */

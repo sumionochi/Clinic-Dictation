@@ -15,7 +15,9 @@ const api: Api = {
       const listener = (_event: IpcRendererEvent, state: SidecarState): void => callback(state)
       ipcRenderer.on('sidecar:state', listener)
       return () => ipcRenderer.removeListener('sidecar:state', listener)
-    }
+    },
+    getSettings: () => ipcRenderer.invoke('engine:getSettings'),
+    setSettings: (settings) => ipcRenderer.invoke('engine:setSettings', settings)
   },
   recording: {
     sendAudio: (sessionId, recordingId, pcm) =>

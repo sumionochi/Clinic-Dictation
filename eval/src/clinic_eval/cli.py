@@ -11,6 +11,7 @@
 """
 
 import argparse
+import re
 import json
 import os
 import time
@@ -49,26 +50,35 @@ def cmd_add(args: argparse.Namespace) -> None:
         print(f"now write what was said into {case.reference_path.relative_to(EVAL_DIR)}")
 
 
+
+def _choose_backend(args: argparse.Namespace) -> None:
+    """Pass --backend/--device/--model on to the sidecar's backend choice (engines.py)."""
+    for flag, env in (("backend", "CLINIC_SPEECH_BACKEND"), ("device", "CLINIC_DEVICE"), ("model", "CLINIC_FINAL_MODEL")):
+        if getattr(args, flag, None):
+            os.environ[env] = getattr(args, flag)
+
 def cmd_run(args: argparse.Namespace) -> None:
     # Use the models the app already downloaded, and never fetch anything new silently.
     os.environ.setdefault("HF_HOME", str(APP_MODELS_DIR))
     if not args.allow_download:
         os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
+    _choose_backend(args)
     import numpy as np
-    from clinic_sidecar.diarizer import SortformerDiarizer
+    from clinic_sidecar import engines
     from clinic_sidecar.live import live_transcript
     from clinic_sidecar.speaker_merge import split_by_speaker
-    from clinic_sidecar.transcriber import FINAL_MODEL, TranscriptionWorker, WhisperTranscriber
+    from clinic_sidecar.transcriber import TranscriptionWorker
 
     cases = list_cases(args.cases)
     if not cases:
         raise SystemExit("No cases in eval/fixtures. Run `clinic-eval synth` or `clinic-eval add`.")
     terms = load_terms(EVAL_DIR / "terms" / "medical_de.txt")
     negations = load_terms(EVAL_DIR / "terms" / "negation_de.txt")
-    model = args.model or FINAL_MODEL
-    transcriber = WhisperTranscriber(model)
-    diarizer = None if args.no_speakers else SortformerDiarizer()
+    speech = engines.choose()
+    transcriber, live_transcriber, built_diarizer = engines.build(speech)
+    model = transcriber.model_name
+    diarizer = None if args.no_speakers else built_diarizer
     worker = TranscriptionWorker()
     language = None if args.language == "auto" else args.language
 
@@ -76,6 +86,8 @@ def cmd_run(args: argparse.Namespace) -> None:
     load_start = time.monotonic()
     silence = np.zeros(16_000, dtype=np.float32)
     worker.submit(lambda: transcriber.transcribe(silence, language)).result()
+    if live_transcriber is not transcriber and not args.no_live:
+        worker.submit(lambda: live_transcriber.transcribe(silence, language)).result()
     if diarizer:
         worker.submit(lambda: diarizer.diarize(silence)).result()
     load_s = time.monotonic() - load_start
@@ -95,7 +107,7 @@ def cmd_run(args: argparse.Namespace) -> None:
         live = None
         if not args.no_live:
             # The live pass: the same audio in ~20 s windows, as during recording.
-            live_segments = worker.submit(lambda a=audio: live_transcript(transcriber, a, language)).result()
+            live_segments = worker.submit(lambda a=audio: live_transcript(live_transcriber, a, language)).result()
             live_text = " ".join(s.text for s in live_segments)
             live_score = score_case(case.name, reference, live_text, terms, negations)
             live = {
@@ -107,7 +119,9 @@ def cmd_run(args: argparse.Namespace) -> None:
         speakers = diarize_s = None
         if diarizer:
             start = time.monotonic()
-            turns = worker.submit(lambda a=audio: diarizer.diarize(a)).result()
+            # As in the app, where everyone present has consented: the speaker count is capped.
+            people = len({t.speaker for t in case.turns()})
+            turns = worker.submit(lambda a=audio, n=people: diarizer.diarize(a, max_speakers=n)).result()
             diarize_s = round(time.monotonic() - start, 2)
             labelled = split_by_speaker(segments, turns)
             speakers = score_speakers(
@@ -192,7 +206,7 @@ def _print_report(model, rows, scores, summary: Summary, audio_total, transcribe
 def _save(model, language, rows, summary: Summary, audio_total, transcribe_total, load_s) -> Path:
     RESULTS_DIR.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    path = RESULTS_DIR / f"{stamp}-{model.split('/')[-1]}.json"
+    path = RESULTS_DIR / f"{stamp}-{re.sub(r'[^A-Za-z0-9.]+', '-', model.split('/')[-1]).strip('-')}.json"
     path.write_text(
         json.dumps(
             {
@@ -358,6 +372,7 @@ def cmd_fhir(args: argparse.Namespace) -> None:
 def cmd_e2e(args: argparse.Namespace) -> None:
     from clinic_eval import e2e
 
+    _choose_backend(args)
     language = None if args.language == "auto" else args.language
     print(f"Running end to end with {args.llm} …")
     data = e2e.run(args.cases or None, args.llm, language, with_reference=not args.no_reference)
@@ -385,7 +400,9 @@ def main() -> None:
 
     run = sub.add_parser("run", help="transcribe all cases and score them")
     run.add_argument("cases", nargs="*", help="case names (default: all)")
-    run.add_argument("--model", help="Hugging Face repo of an MLX Whisper model (default: the app's final model)")
+    run.add_argument("--model", help="final Whisper model: an MLX repo, or a faster-whisper size such as large-v3")
+    run.add_argument("--backend", choices=["auto", "mlx", "faster-whisper"], help="speech backend (default: auto)")
+    run.add_argument("--device", choices=["auto", "cuda", "cpu"], help="faster-whisper device (default: auto)")
     run.add_argument("--language", default="de", choices=["de", "en", "auto"])
     run.add_argument("--allow-download", action="store_true", help="let the model be downloaded if missing")
     run.add_argument("--no-speakers", action="store_true", help="skip speaker diarization")
@@ -407,6 +424,8 @@ def main() -> None:
     e2e.add_argument("--llm", default="qwen3:8b", help="Ollama model for agents and baseline")
     e2e.add_argument("--language", default="de", choices=["de", "en", "auto"])
     e2e.add_argument("--no-reference", action="store_true", help="skip the agents run on the perfect transcript")
+    e2e.add_argument("--backend", choices=["auto", "mlx", "faster-whisper"], help="speech backend (default: auto)")
+    e2e.add_argument("--device", choices=["auto", "cuda", "cpu"], help="faster-whisper device (default: auto)")
     e2e.set_defaults(func=cmd_e2e)
 
     args = parser.parse_args()

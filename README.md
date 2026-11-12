@@ -3,13 +3,14 @@
 **A local, consent-gated scribe for German doctor–patient admission interviews.**
 
 Clinic Dictation records a consultation only after everyone in the room has
-agreed. It transcribes the recording on the doctor's own Mac and tells the
-speakers apart. Local agents then draft the medical history, and every fact in
+agreed. It transcribes the recording on the doctor's own computer (macOS, Windows
+or Linux) or on the hospital's own server, and tells the speakers apart. Local agents then draft the medical history, and every fact in
 it is tied to the exact words it came from. The doctor checks the draft, corrects
 it and approves it. Only then can it be exported, as a validated FHIR R4 document
 for other systems and as a readable PDF/A document for people.
 
-No audio, transcript or record ever leaves the machine. The app only structures
+No audio, transcript or record ever leaves the machine, or, with a department
+server, the hospital network. The app only structures
 what was said. It never suggests a diagnosis, a code or a treatment.
 
 Course project for **Frontier Systems 2026/27** (L3S Research Center, Leibniz
@@ -30,6 +31,7 @@ Universität Hannover), in the *AI for Good* track.
 - [How a consultation flows](#how-a-consultation-flows)
 - [Architecture](#architecture)
 - [What we tried and built around the models](#what-we-tried-and-built-around-the-models)
+- [Platforms and deployment](#platforms-and-deployment)
 - [Privacy and security](#privacy-and-security)
 - [Legal and regulatory notes](#legal-and-regulatory-notes)
 - [Requirements](#requirements)
@@ -76,7 +78,7 @@ every decision to the doctor:
 | **Consent** | Everyone in the room, the doctor included, is added by role (no names) and answers *agrees*, *declines* or *cannot consent*. Recording is unlocked only when all have agreed. The consent log is append-only. |
 | **Recording** | 16 kHz audio from the microphone is saved to disk in small chunks as you speak. Pausing stops recording completely. Consent is checked again on every chunk, and a recording that was cut off by a crash can still be transcribed. |
 | **Live help** | While recording, a quick transcript is made every ~20 seconds. A checklist shows which admission topics (complaint, onset, medication, allergies, history, operations, smoking and alcohol, living situation) have not come up yet. |
-| **Transcription** | Whisper large-v3 (MLX) transcribes German, English or mixed-language speech. Sortformer tells up to four speakers apart, and the doctor matches each voice to a person present. |
+| **Transcription** | Whisper large-v3 transcribes German, English or mixed-language speech: on the Apple GPU (MLX), an NVIDIA GPU or the CPU. Speakers are told apart (Sortformer on a Mac, sherpa-onnx elsewhere, never more voices than people who consented), and the doctor matches each voice to a person present. |
 | **Drafting** | Local agents (LangGraph + Ollama, `qwen3:8b`) extract facts with quoted evidence. A deterministic check confirms each quote is really in the transcript, and a verifier agent checks each fact again. Contradictions ("takes Apixaban" … "stopped Apixaban") are flagged for the doctor. |
 | **Review** | Facts are grouped by section, each marked *yes*, *no (denied)* or *previously*. Clicking a line reference highlights the exact words in the transcript. The doctor edits, removes or restores facts, then approves. Approving deletes the audio. |
 | **Export** | A **FHIR R4 document Bundle**, checked by the official HL7 validator, with a Provenance resource quoting the transcript for every fact. Also a **German PDF/A-2b document**, checked by veraPDF, with the consents, all facts with their quotes, open questions and the log of the doctor's changes. |
@@ -126,8 +128,8 @@ flowchart TB
     subgraph "Python sidecar (FastAPI on 127.0.0.1, per-launch token)"
         CS[Consent service]
         RS[Recording + live pass]
-        TR[Transcriber<br/>mlx-whisper large-v3]
-        DZ[Diarizer<br/>Sortformer via mlx-audio]
+        TR[Transcriber<br/>Whisper large-v3: MLX, CUDA or CPU]
+        DZ[Diarizer<br/>Sortformer on Mac, sherpa-onnx elsewhere]
         AG[Agents<br/>LangGraph]
         FH[FHIR mapper + HL7 validator]
         DOC[Document render + PDF/A + veraPDF]
@@ -245,12 +247,83 @@ the one-prompt baseline.
   precision and recall, time to a drafted record, and FHIR validity. Results are
   in [Results so far](#results-so-far).
 
+## Platforms and deployment
+
+The same app runs in three setups. The speech backend is chosen from the hardware
+at start; the sidebar shows where the engine runs and on what (Apple GPU, NVIDIA
+GPU, or CPU only).
+
+| Setup | Speech | Typical use |
+|---|---|---|
+| **Mac with Apple silicon** | Whisper large-v3 on MLX (Metal GPU), Sortformer speakers | Development; a practice with one Mac |
+| **Windows or Linux with an NVIDIA GPU** | faster-whisper large-v3 in float16 on CUDA, sherpa-onnx speakers on the CPU | A workstation with a GPU of 12 GB or more |
+| **Windows or Linux, CPU only** | faster-whisper large-v3 in int8; the live preview uses large-v3-turbo so it keeps up | Fallback where no GPU is available: slower, see below |
+| **Department server** | Any of the above on one Linux server; workstations only run the app | Hospitals, especially with thin clients or Citrix desktops |
+
+All backends share the per-line language handling, the agents, the FHIR and PDF/A
+checks, and the database. Ollama runs on all three operating systems.
+
+**Measured on the MacBook Air M5** (`clinic-eval run`, the two synthetic cases,
+133 words):
+
+| Backend | WER | Medical terms | Negations | Live WER | Speed | Speakers |
+|---|---|---|---|---|---|---|
+| MLX on the Apple GPU | 0.8% | 96.4% | 100% | 0.8% | 7.3× real time | 65.4% (Sortformer) |
+| faster-whisper int8 on the CPU | 0.8% | 96.4% | 100% | 1.5% (turbo) | 1.2× real time | 68.4% (sherpa-onnx) |
+
+Same accuracy on the final transcript; the CPU path is about six times slower, and
+an ordinary office PC will be slower than the M5's CPU. The language model is the
+bigger cost without a GPU: `qwen3:8b` generates 12.8 tokens/s on the M5 and is
+several times slower on a typical CPU, so on CPU-only machines expect drafting to
+take several minutes per consultation. The NVIDIA path has not been measured yet
+(no CUDA machine so far); it runs the same weights in float16, so accuracy should
+match MLX. Synthetic voices make the speaker numbers unrepresentative for both.
+
+### Department server
+
+One Linux machine with an NVIDIA GPU runs the engine and Ollama for many
+workstations on the hospital network. Audio, transcripts and records are stored on
+that server, never on the workstations.
+
+```bash
+cd sidecar
+uv sync --extra cuda          # skip --extra cuda if CUDA 12 and cuDNN 9 are installed system-wide
+uv run python -m clinic_sidecar.serve keygen --keys /etc/clinic-dictation/keys.json --name station-04
+uv run python -m clinic_sidecar.serve run --keys /etc/clinic-dictation/keys.json \
+    --cert /etc/clinic-dictation/server.crt --key /etc/clinic-dictation/server.key \
+    --host 0.0.0.0 --port 8443 --data-dir /var/lib/clinic-dictation
+```
+
+- **One key per workstation.** `keygen` prints the key once; the keys file stores
+  only its SHA-256 hash.
+- **TLS only on the network.** Without `--cert` the server refuses anything but
+  this machine. Use a certificate from the hospital's own CA: the app checks it
+  against the operating system's trusted certificates.
+- **Access log.** Every request is written to `access.log` in the data folder:
+  workstation, route, status, never content.
+- **Development routes off.** The synthetic demo data is never available on a server.
+
+On each workstation, choose *Department server* in the engine settings (the server
+icon next to *Engine* in the sidebar), with the address and the key. IT can preset
+this for all workstations with `CLINIC_ENGINE_URL` and `CLINIC_ENGINE_KEY_FILE`; the
+app then shows the settings as managed and read-only.
+
+**Before a hospital rollout:**
+- **Citrix and other virtual desktops.** Microphone audio passes through the
+  remote-desktop protocol and can arrive compressed. Set high-quality audio and
+  measure accuracy on the real setup first.
+- **Code signing.** Windows and hospital IT will warn about or block an unsigned app.
+- **§ 393 SGB V.** Whether a hospital-run server counts as non-cloud should be confirmed.
+
 ## Privacy and security
 
 - **Local only.** All processing happens on the machine. The only outbound
   network traffic is the one-time model and FHIR-package download during setup.
 - **Loopback with a token.** The sidecar binds to `127.0.0.1` on a random port
-  and rejects any request without the per-launch bearer token.
+  and rejects any request without the per-launch bearer token. If the app crashes,
+  the sidecar notices its input pipe close and exits, on every platform.
+- **Department server.** TLS only, one key per workstation (stored hashed), and an
+  access log; see [Department server](#department-server).
 - **No identities.** Participants are stored by role and an optional short
   description, never by name.
 - **Data minimisation.** Approving a record deletes its audio file. The
@@ -270,7 +343,7 @@ prototype is not certified for clinical use.
 | Rule | How the app responds |
 |---|---|
 | **§ 201 StGB** (recording the spoken word) | Recording is impossible until every person present has agreed. Consent is checked on every audio chunk, and one refusal switches the consultation to manual documentation. |
-| **Art. 9 GDPR / § 203 StGB** (health data, confidentiality) | No cloud services. Data stays on the doctor's device, with no names stored. |
+| **Art. 9 GDPR / § 203 StGB** (health data, confidentiality) | No cloud services. Data stays on the doctor's device or the hospital's own server, with no names stored. |
 | **§ 630f BGB** (patient records) | Every change the doctor makes keeps the original value and the time. Both are visible in the PDF's change log. |
 | **EU AI Act** | The app keeps a human in the loop and labels the document as AI-assisted. Art. 50(4) disclosure mainly concerns text published to the public. |
 | **MDR** (medical devices) | The app structures what was said and proposes no diagnoses or codes, which keeps it a documentation aid. A real deployment would still need a formal intended-purpose assessment. |
@@ -280,7 +353,7 @@ prototype is not certified for clinical use.
 
 | | Version | Notes |
 |---|---|---|
-| macOS on Apple silicon | developed on a MacBook Air M5, 16 GB | MLX needs Apple silicon |
+| macOS on Apple silicon, Windows 10/11 (x64) or Linux (x64) | developed on a MacBook Air M5, 16 GB | an NVIDIA GPU (12 GB+) with driver for CUDA 12 is strongly recommended on Windows/Linux |
 | Node.js | 22.12 or newer (pinned in `.nvmrc`) | for Electron 44 |
 | [uv](https://docs.astral.sh/uv/) | recent | installs Python 3.13 and the sidecar's packages |
 | [Ollama](https://ollama.com) | recent | runs the local language model |
@@ -288,8 +361,13 @@ prototype is not certified for clinical use.
 | Ghostscript | 10.x | PDF/A conversion |
 | veraPDF | 1.30 | PDF/A validation |
 
-Disk space: about 3.5 GB for the speech models, 5.2 GB for `qwen3:8b`, and about
-300 MB for the FHIR R4 definitions.
+Disk space: about 3.5 GB (Mac) or 4.8 GB (Windows/Linux) for the speech models,
+5.2 GB for `qwen3:8b`, and about 300 MB for the FHIR R4 definitions.
+
+`scripts/setup.sh` (macOS, Linux) and `scripts/setup.ps1` (Windows) check all of
+this, list what is missing with the command that installs it, and install the
+Python and Node packages. Add `--cuda` / `-Cuda` for an NVIDIA GPU without a
+system-wide CUDA, and `--tools` / `-Tools` to download the FHIR validator.
 
 ## Setup
 
@@ -346,10 +424,16 @@ validators in `~/Library/Application Support/clinic-dictation/tools/`:
 
 ### 4. Speech models
 
-Nothing to do by hand. The first transcription downloads Whisper large-v3 for
-MLX (about 3 GB) and the Sortformer speaker model (about 0.5 GB) into
-`~/Library/Application Support/clinic-dictation/models/`. Once both are present,
-the app starts the sidecar with `HF_HUB_OFFLINE=1` and makes no network requests.
+Nothing to do by hand. The first transcription downloads the models into the
+app's `models/` folder (see [Where data lives](#where-data-lives)):
+
+- **Mac:** Whisper large-v3 for MLX (about 3 GB) and Sortformer (about 0.5 GB).
+- **Windows/Linux:** faster-whisper large-v3 (3.1 GB), large-v3-turbo for the CPU
+  live preview (1.6 GB), and the sherpa-onnx speaker models (37 MB).
+
+Once they are present, the sidecar switches Hugging Face to offline mode and
+makes no network requests. For machines without internet, copy a filled
+`models/` folder from another machine.
 
 ## Running the app
 
@@ -482,7 +566,9 @@ loopback. Session routes are under `/sessions`.
 
 ## Where data lives
 
-Everything is under `~/Library/Application Support/clinic-dictation/`:
+Everything is in the app's folder: `~/Library/Application Support/clinic-dictation/`
+on macOS, `%APPDATA%\clinic-dictation\` on Windows, `~/.config/clinic-dictation/`
+on Linux. With a department server, `data/` lives in the server's `--data-dir`.
 
 | Path | Contents |
 |---|---|
@@ -490,6 +576,7 @@ Everything is under `~/Library/Application Support/clinic-dictation/`:
 | `data/audio/<id>.pcm` | Raw audio while a record is not yet approved |
 | `models/` | Whisper and Sortformer weights (Hugging Face cache) |
 | `tools/` | `validator_cli.jar` and `verapdf/` |
+| `engine.json` | Local engine or department server; the workstation key is encrypted with the system keychain |
 
 To start completely fresh, quit the app and delete the `data/` folder.
 
@@ -509,8 +596,12 @@ sidecar/                      Python FastAPI service
   src/clinic_sidecar/
     consent.py                consent gate and append-only log
     recording.py, live.py     recording, crash recovery, live pass
-    transcriber.py            Whisper on a single MLX thread
-    diarizer.py               Sortformer speaker separation
+    engines.py                picks the speech backend: MLX, CUDA or CPU
+    transcriber.py            per-line language handling; Whisper on a single MLX thread
+    diarizer.py               Sortformer speaker separation (Mac)
+    speech_portable.py        faster-whisper and sherpa-onnx (Windows, Linux)
+    platform_tools.py         finds Java, Ghostscript, veraPDF on each platform
+    serve.py                  department server: TLS, workstation keys, access log
     speaker_merge.py          words → speakers
     checklist.py              admission topics for the live checklist
     agents/                   LangGraph pipeline, prompts, evidence check, baseline
@@ -520,6 +611,8 @@ sidecar/                      Python FastAPI service
     db.py                     SQLite and migrations
   tests/
 eval/                         evaluation package (clinic-eval), cases, gold facts, results
+scripts/                      setup.sh (macOS, Linux) and setup.ps1 (Windows)
+.github/workflows/ci.yml      tests and builds on macOS, Windows and Linux
 ```
 
 ## Configuration
@@ -529,6 +622,13 @@ eval/                         evaluation package (clinic-eval), cases, gold fact
 | `CLINIC_LLM_MODEL` | `qwen3:8b` | Ollama model used by the agents |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama listens |
 | `CLINIC_EXPORT_DIR` | unset | Development only: save exports to this folder without a dialog (for automated checks) |
+| `CLINIC_SPEECH_BACKEND` | `auto` | `mlx` or `faster-whisper` |
+| `CLINIC_DEVICE` | `auto` | `cuda` or `cpu` for faster-whisper |
+| `CLINIC_FINAL_MODEL`, `CLINIC_LIVE_MODEL` | by backend | Whisper model for the final transcript and the live preview |
+| `CLINIC_COMPUTE_TYPE` | `float16` (GPU), `int8` (CPU) | CTranslate2 precision |
+| `CLINIC_CPU_THREADS` | all cores | CPU threads for speech |
+| `CLINIC_ENGINE_URL`, `CLINIC_ENGINE_KEY_FILE` | unset | Preset a department server for this workstation (read-only in the app) |
+| `CLINIC_JAVA`, `CLINIC_GS`, `CLINIC_GS_ICC`, `CLINIC_VERAPDF`, `FHIR_VALIDATOR_JAR`, `CLINIC_TOOLS_DIR` | found automatically | Point at existing installs of the export tools |
 
 For faster drafting on 16 GB machines, Ollama works well with
 `OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve`.
@@ -539,10 +639,12 @@ For faster drafting on 16 GB machines, Ollama works well with
 |---|---|
 | *Drafting failed* mentioning Ollama | Start `ollama serve` and make sure `qwen3:8b` is pulled. |
 | Engine shows *Error* | Check that `uv sync` ran in `sidecar/`, then press *Retry* in the sidebar. |
-| Microphone *Blocked* | System Settings → Privacy & Security → Microphone → allow the app (or your terminal, in development). |
+| Microphone *Blocked* | macOS: System Settings → Privacy & Security → Microphone. Windows: Settings → Privacy & security → Microphone, including *Let desktop apps access your microphone*. |
+| Speech is very slow on Windows/Linux | The sidebar says *CPU only*: install the NVIDIA driver, then run setup with `--cuda`, or use a department server. |
+| *Could not reach the department server* | Check the address, the workstation key, and that the server certificate comes from a CA this computer trusts. |
 | An English answer comes out in German | Choose *Several / detect* as the spoken language. A fixed language makes Whisper translate into it. |
 | Approve fails with a validator message | Check that Java 17+ and `tools/validator_cli.jar` exist; the first run needs internet once for the FHIR definitions. |
-| PDF export fails | Check `brew install ghostscript` and that `tools/verapdf/verapdf` exists. |
+| PDF export fails | Check that Ghostscript is installed and that `tools/verapdf/verapdf` (`verapdf.bat` on Windows) exists. |
 
 ## Known limitations
 
@@ -554,7 +656,12 @@ For faster drafting on 16 GB machines, Ollama works well with
   patient's own.
 - **Small, slow and nondeterministic.** An 8B local model needs minutes per
   consultation, and its results vary slightly between runs.
-- **Mac only.** MLX ties speech recognition to Apple silicon.
+- **Windows, Linux and NVIDIA GPUs not yet tried on real hardware.** The CPU
+  backend was measured on a Mac, CI runs the tests on all three systems, and
+  server mode was tested on one machine. A Windows workstation with a microphone
+  and a Linux GPU server are the next tests.
+- **No installer yet.** It runs from source; a packaged app with its own Python
+  and a signed Windows installer are still to do.
 - **No German profiles yet.** FHIR is validated against R4 core, not against
   German base profiles or ISiK, and the record is not linked to a patient.
 

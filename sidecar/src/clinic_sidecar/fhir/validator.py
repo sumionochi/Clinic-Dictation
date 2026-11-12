@@ -6,14 +6,13 @@ is in ~/.fhir/packages.
 """
 
 import json
-import os
 import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_JAR = Path.home() / "Library" / "Application Support" / "clinic-dictation" / "tools" / "validator_cli.jar"
-JAVA_CANDIDATES = ["/opt/homebrew/opt/openjdk@21/bin/java", "/opt/homebrew/opt/openjdk@17/bin/java"]
+from clinic_sidecar.platform_tools import find_java, validator_jar
+
 
 
 @dataclass
@@ -35,12 +34,12 @@ class ValidatorUnavailable(RuntimeError):
 
 
 def find_validator() -> tuple[str, Path]:
-    jar = Path(os.environ.get("FHIR_VALIDATOR_JAR", DEFAULT_JAR))
-    java = os.environ.get("FHIR_VALIDATOR_JAVA") or next((j for j in JAVA_CANDIDATES if Path(j).exists()), None)
+    jar = validator_jar()
+    java = find_java()
     if java is None or not jar.exists():
         raise ValidatorUnavailable(
             f"HL7 validator not set up (java: {java or 'JDK 17+ not found'}, jar: {jar}). "
-            "Install with `brew install openjdk@21` and download validator_cli.jar."
+            "Install a JDK 17+ and put validator_cli.jar there (see README, Setup)."
         )
     return java, jar
 

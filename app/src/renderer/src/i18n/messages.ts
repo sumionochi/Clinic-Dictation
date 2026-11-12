@@ -48,6 +48,21 @@ export const en = {
   'status.retry': 'Retry',
   'status.allowMic': 'Allow microphone',
   'status.micSettings': 'Turn it on in System Settings → Privacy & Security → Microphone.',
+  'status.micSettings.windows': 'Turn it on in Settings → Privacy & security → Microphone.',
+  'engine.settings': 'Engine settings',
+  'engine.where': 'Engine runs on',
+  'engine.local': 'This computer',
+  'engine.server': 'Department server',
+  'engine.url': 'Server address',
+  'engine.key': 'Workstation key',
+  'engine.keySaved': 'A key is saved. Leave empty to keep it.',
+  'engine.serverHint':
+    'Speech, agents and checks then run on the hospital server; recordings and records are stored there, not on this computer.',
+  'engine.save': 'Save and connect',
+  'engine.managed': 'Set by your IT department for this workstation.',
+  'engine.device.metal': 'Apple GPU',
+  'engine.device.cuda': 'NVIDIA GPU',
+  'engine.device.cpu': 'CPU only (slower)',
 
   // People
   'role.doctor': 'Doctor',
@@ -276,7 +291,22 @@ export const de: Record<MessageKey, string> = {
   'status.allowMic': 'Mikrofon erlauben',
   'status.micSettings':
     'Bitte unter Systemeinstellungen → Datenschutz & Sicherheit → Mikrofon einschalten.',
-
+  'status.micSettings.windows':
+    'Bitte unter Einstellungen → Datenschutz und Sicherheit → Mikrofon einschalten.',
+  'engine.settings': 'Einstellungen des Dienstes',
+  'engine.where': 'Der Dienst läuft auf',
+  'engine.local': 'diesem Computer',
+  'engine.server': 'dem Abteilungsserver',
+  'engine.url': 'Serveradresse',
+  'engine.key': 'Arbeitsplatzschlüssel',
+  'engine.keySaved': 'Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten.',
+  'engine.serverHint':
+    'Spracherkennung, Agenten und Prüfungen laufen dann auf dem Klinikserver; Aufnahmen und Berichte werden dort gespeichert, nicht auf diesem Computer.',
+  'engine.save': 'Speichern und verbinden',
+  'engine.managed': 'Von Ihrer IT-Abteilung für diesen Arbeitsplatz festgelegt.',
+  'engine.device.metal': 'Apple-GPU',
+  'engine.device.cuda': 'NVIDIA-GPU',
+  'engine.device.cpu': 'Nur CPU (langsamer)',
   'role.doctor': 'Ärztin/Arzt',
   'role.patient': 'Patientin/Patient',
   'role.companion': 'Begleitperson',

@@ -13,10 +13,23 @@ dependencies = [
     "fastapi>=0.162.0",
     "httpx>=0.28.1",
     "langgraph>=1.2.18",
-    "mlx-audio>=0.6.3",
-    "mlx-whisper>=0.4.3",
     "numpy>=2.5.4",
     "uvicorn[standard]>=0.54.0",
+    # Speech on Apple Silicon: MLX (Metal GPU).
+    "mlx-audio>=0.6.3; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "mlx-whisper>=0.4.3; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    # Speech everywhere else: faster-whisper (NVIDIA GPU or CPU) and sherpa-onnx diarization (CPU).
+    "faster-whisper>=1.2.1; sys_platform != 'darwin' or platform_machine != 'arm64'",
+    "sherpa-onnx>=2.0.1; sys_platform != 'darwin' or platform_machine != 'arm64'",
+]
+
+[project.optional-dependencies]
+# The Windows/Linux speech backends on a Mac, to test or compare them: `uv sync --extra portable`.
+portable = ["faster-whisper>=1.2.1", "sherpa-onnx>=2.0.1"]
+# NVIDIA GPU on Windows/Linux without a system-wide CUDA 12 + cuDNN 9: `uv sync --extra cuda`.
+cuda = [
+    "nvidia-cublas-cu12>=12.4; sys_platform == 'linux' or sys_platform == 'win32'",
+    "nvidia-cudnn-cu12>=9.1,<10; sys_platform == 'linux' or sys_platform == 'win32'",
 ]
 
 [tool.hatch.build.targets.wheel]

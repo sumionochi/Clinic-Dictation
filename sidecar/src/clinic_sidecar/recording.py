@@ -114,12 +114,15 @@ class RecordingService:
         transcriber: Transcriber,
         diarizer: Diarizer,
         worker: TranscriptionWorker,
+        live_transcriber: Transcriber | None = None,
     ) -> None:
         self.db = db
         self.audio_dir = data_dir / "audio"
         self.audio_dir.mkdir(parents=True, exist_ok=True)
         self.consent = consent
         self.transcriber = transcriber
+        # The live preview may use a smaller model (CPU-only machines); the final pass never does.
+        self.live_transcriber = live_transcriber or transcriber
         self.diarizer = diarizer
         self.worker = worker
         self._live_busy: set[str] = set()
@@ -194,7 +197,7 @@ class RecordingService:
             audio = pcm16_to_float32(self.audio_path(recording_id).read_bytes())
             start = row["live_samples"]
             while (end := next_window(audio, start)) is not None:
-                segments = transcribe_window(self.transcriber, audio, start, end, row["language"])
+                segments = transcribe_window(self.live_transcriber, audio, start, end, row["language"])
                 with self.db.connect() as conn:
                     first = conn.execute(
                         "SELECT COUNT(*) FROM live_segments WHERE recording_id = ?", (recording_id,)
@@ -267,7 +270,7 @@ class RecordingService:
             # Speakers are a refinement: if this fails, keep the transcript without them.
             began = time.monotonic()
             try:
-                turns = self.diarizer.diarize(audio)
+                turns = self.diarizer.diarize(audio, max_speakers=self._people_present(recording_id))
                 labelled, diarization_error = split_by_speaker(segments, turns), None
             except Exception as exc:  # noqa: BLE001
                 labelled, diarization_error = [(s, None) for s in segments], f"{type(exc).__name__}: {exc}"
@@ -279,6 +282,11 @@ class RecordingService:
                     "UPDATE recordings SET status = 'failed', error = ? WHERE id = ?",
                     (f"{type(exc).__name__}: {exc}", recording_id),
                 )
+
+    def _people_present(self, recording_id: str) -> int | None:
+        with self.db.connect() as conn:
+            row = conn.execute("SELECT session_id FROM recordings WHERE id = ?", (recording_id,)).fetchone()
+        return len(self.consent.get_session(row["session_id"]).participants) if row else None
 
     def _save_transcript(
         self,

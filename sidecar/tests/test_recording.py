@@ -35,7 +35,7 @@ class FakeDiarizer:
     def __init__(self, fail: bool = False) -> None:
         self.fail = fail
 
-    def diarize(self, audio: np.ndarray) -> list[SpeakerTurn]:
+    def diarize(self, audio: np.ndarray, max_speakers: int | None = None) -> list[SpeakerTurn]:
         if self.fail:
             raise RuntimeError("diarizer exploded")
         # Doctor asks (0-1.3 s), patient answers (1.4-2.1 s).

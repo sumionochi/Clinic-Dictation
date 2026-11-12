@@ -27,7 +27,10 @@ class SpeakerTurn:
 class Diarizer(Protocol):
     model_name: str
 
-    def diarize(self, audio: np.ndarray) -> list[SpeakerTurn]: ...
+    def diarize(self, audio: np.ndarray, max_speakers: int | None = None) -> list[SpeakerTurn]:
+        """`max_speakers`: how many people consented, so never more voices than people
+        present. A hint; a backend may ignore it."""
+        ...
 
 
 class SortformerDiarizer:
@@ -35,7 +38,8 @@ class SortformerDiarizer:
         self.model_name = model_name
         self._model = None
 
-    def diarize(self, audio: np.ndarray) -> list[SpeakerTurn]:
+    def diarize(self, audio: np.ndarray, max_speakers: int | None = None) -> list[SpeakerTurn]:
+        # Sortformer decides the speaker count itself (up to 4) and has no cap option.
         if self._model is None:
             from mlx_audio.vad import load  # imported here so it loads on the worker thread
 

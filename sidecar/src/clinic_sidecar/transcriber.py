@@ -1,11 +1,12 @@
 # Adapted from TranscriptionSuite (https://github.com/homelab-00/TranscriptionSuite) —
 # server/backend/core/stt/backends/mlx_thread_pin.py: the finding that MLX work must be
 # pinned to one owning thread, solved here with a single-worker executor.
-"""Speech recognition for the final (accurate) pass, with mlx-whisper on Apple Silicon.
+"""Speech recognition: the per-line language handling every backend shares, and the
+mlx-whisper backend for Apple Silicon (speech_portable.py has Windows and Linux).
 
 MLX binds each GPU stream to the thread that created it, so every MLX call must
 run on one thread. `TranscriptionWorker` owns a single worker thread and runs
-all jobs there, one at a time.
+all jobs there, one at a time; the other backends use it too, as a queue.
 """
 
 from collections.abc import Callable
@@ -49,11 +50,12 @@ class Transcriber(Protocol):
     def transcribe(self, audio: np.ndarray, language: str | None) -> list[Segment]: ...
 
 
-class WhisperTranscriber:
-    """mlx-whisper. The model is downloaded on first use and cached in HF_HOME."""
+class PerLineLanguage:
+    """Shared by every Whisper backend: in "detect automatically" mode each line gets
+    its own language. Subclasses provide `_run` (transcribe, returning the segments and
+    the language used) and `_detect_language` (best language and its probability)."""
 
-    def __init__(self, model_name: str = FINAL_MODEL) -> None:
-        self.model_name = model_name
+    model_name: str
 
     def transcribe(self, audio: np.ndarray, language: str | None) -> list[Segment]:
         segments, detected = self._run(audio, language)
@@ -63,6 +65,36 @@ class WhisperTranscriber:
             # translated into German. Check each line on its own instead.
             segments = self._fix_language_per_line(audio, segments, detected)
         return segments
+
+    def _run(self, audio: np.ndarray, language: str | None, offset: float = 0.0) -> tuple[list[Segment], str]:
+        raise NotImplementedError
+
+    def _detect_language(self, audio: np.ndarray) -> tuple[str, float]:
+        raise NotImplementedError
+
+    def _fix_language_per_line(self, audio: np.ndarray, segments: list[Segment], main: str) -> list[Segment]:
+        out: list[Segment] = []
+        for seg in segments:
+            if seg.end - seg.start < LANGUAGE_CHECK_MIN_SECONDS:
+                out.append(seg)
+                continue
+            lo = max(0, int((seg.start - 0.1) * SAMPLE_RATE))
+            hi = min(audio.size, int((seg.end + 0.1) * SAMPLE_RATE))
+            clip = audio[lo:hi]
+            lang, prob = self._detect_language(clip)
+            if lang == main or prob < LANGUAGE_SWITCH_MIN_PROB:
+                out.append(seg)
+                continue
+            redone, _ = self._run(clip, lang, offset=lo / SAMPLE_RATE)
+            out.extend(redone or [seg])
+        return out
+
+
+class WhisperTranscriber(PerLineLanguage):
+    """mlx-whisper on Apple Silicon. The model is downloaded on first use and cached in HF_HOME."""
+
+    def __init__(self, model_name: str = FINAL_MODEL) -> None:
+        self.model_name = model_name
 
     def _run(self, audio: np.ndarray, language: str | None, offset: float = 0.0) -> tuple[list[Segment], str]:
         import mlx_whisper  # imported here so it loads on the worker thread
@@ -117,29 +149,12 @@ class WhisperTranscriber:
         best = max(probs, key=probs.get)
         return best, float(probs[best])
 
-    def _fix_language_per_line(self, audio: np.ndarray, segments: list[Segment], main: str) -> list[Segment]:
-        out: list[Segment] = []
-        for seg in segments:
-            if seg.end - seg.start < LANGUAGE_CHECK_MIN_SECONDS:
-                out.append(seg)
-                continue
-            lo = max(0, int((seg.start - 0.1) * SAMPLE_RATE))
-            hi = min(audio.size, int((seg.end + 0.1) * SAMPLE_RATE))
-            clip = audio[lo:hi]
-            lang, prob = self._detect_language(clip)
-            if lang == main or prob < LANGUAGE_SWITCH_MIN_PROB:
-                out.append(seg)
-                continue
-            redone, _ = self._run(clip, lang, offset=lo / SAMPLE_RATE)
-            out.extend(redone or [seg])
-        return out
-
 
 class TranscriptionWorker:
     """Runs jobs one at a time on a single dedicated thread."""
 
     def __init__(self) -> None:
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mlx-whisper")
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="speech")
 
     def submit(self, job: Callable[[], None]) -> Future[None]:
         return self._executor.submit(job)

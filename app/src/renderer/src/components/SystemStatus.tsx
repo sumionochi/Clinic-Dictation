@@ -1,6 +1,7 @@
 import { CircleCheck, CircleDashed, CircleX, LoaderCircle, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { EngineSettings } from '@/components/EngineSettings'
 import { Button } from '@/components/ui/button'
 import { useI18n, type MessageKey } from '@/i18n/i18n'
 import type { MicStatus, SidecarState, SidecarStatus } from '@shared/sidecar'
@@ -66,15 +67,31 @@ export function SystemStatus(): React.JSX.Element {
 
   const engine = ENGINE_LABEL[sidecar?.status ?? 'starting']
   const micLabel = MIC_LABEL[mic ?? 'unknown']
+  const device = sidecar?.speech?.device as 'metal' | 'cuda' | 'cpu' | undefined
+  const where =
+    sidecar?.location.mode === 'server' ? new URL(sidecar.location.url).host : t('engine.local')
+  // The renderer has no Node; the user agent is enough to pick the right settings path.
+  const onWindows = navigator.userAgent.includes('Windows')
 
   return (
     <div className="flex flex-col gap-2 p-4">
-      <StatusRow
-        label={t('status.engine')}
-        text={t(engine.text)}
-        icon={engine.icon}
-        spin={engine.spin}
-      />
+      <div className="flex items-center gap-1">
+        <div className="flex-1">
+          <StatusRow
+            label={t('status.engine')}
+            text={t(engine.text)}
+            icon={engine.icon}
+            spin={engine.spin}
+          />
+        </div>
+        <EngineSettings />
+      </div>
+      {sidecar && (
+        <p className="text-xs text-muted-foreground">
+          {where}
+          {device && ` · ${t(`engine.device.${device}`)}`}
+        </p>
+      )}
       {sidecar?.status === 'error' && (
         <>
           <p className="text-xs break-words text-muted-foreground">{sidecar.error}</p>
@@ -95,7 +112,9 @@ export function SystemStatus(): React.JSX.Element {
         </Button>
       )}
       {(mic === 'denied' || mic === 'restricted') && (
-        <p className="text-xs text-muted-foreground">{t('status.micSettings')}</p>
+        <p className="text-xs text-muted-foreground">
+          {t(onWindows ? 'status.micSettings.windows' : 'status.micSettings')}
+        </p>
       )}
     </div>
   )

@@ -6,6 +6,7 @@ import icon from '../../resources/icon.png?asset'
 
 import { SAVE_DIALOG, dialogLanguage } from './dialogText'
 import { savePdfDocument } from './documentExport'
+import { loadEngineSettings, saveEngineSettings, viewEngineSettings } from './engineSettings'
 import { getMicStatus, requestMicAccess, restrictWebPermissions } from './microphone'
 import { SidecarManager } from './sidecarManager'
 import type { UiLanguage } from '../shared/sidecar'
@@ -19,6 +20,13 @@ const sidecar = new SidecarManager((state) => {
 function registerIpc(): void {
   ipcMain.handle('sidecar:getState', () => sidecar.getState())
   ipcMain.handle('sidecar:restart', () => sidecar.restart())
+  ipcMain.handle('engine:getSettings', () => viewEngineSettings(loadEngineSettings()))
+  ipcMain.handle('engine:setSettings', async (_event, input: unknown) => {
+    if (loadEngineSettings().managed) throw new Error('Set by IT for this workstation')
+    saveEngineSettings(input)
+    await sidecar.restart()
+    return viewEngineSettings(loadEngineSettings())
+  })
   ipcMain.handle('sidecar:call', (_event, method: unknown, route: unknown, body: unknown) =>
     sidecar.callJson(method, route, body)
   )

@@ -2,34 +2,34 @@
 // dashboard/electron/mlxServerManager.ts: spawning the venv's `python -m uvicorn`,
 // adding Homebrew to PATH for Finder-launched apps, and the SIGTERM-then-SIGKILL stop.
 // Changed here: binds to 127.0.0.1 only, uses a random port and a per-launch auth token,
-// and treats the sidecar as ready when /health answers rather than on a log line.
+// treats the sidecar as ready when /health answers rather than on a log line, runs on
+// macOS, Windows and Linux, and can instead connect to a department server.
 
 import { ChildProcess, spawn } from 'child_process'
 import { randomBytes } from 'crypto'
-import { app } from 'electron'
+import { app, net } from 'electron'
 import * as fs from 'fs'
 import { createServer } from 'net'
 import * as path from 'path'
 
-import type { SidecarResponse, SidecarState } from '../shared/sidecar'
+import type { SidecarResponse, SidecarState, SpeechInfo } from '../shared/sidecar'
+import { loadEngineSettings, validateServerUrl } from './engineSettings'
 
 const HOST = '127.0.0.1'
 const STARTUP_TIMEOUT_MS = 30_000
 const HEALTH_POLL_MS = 250
 const STOP_TIMEOUT_MS = 5_000
+const PIPE_GRACE_MS = 2_000
 const MAX_LOG_LINES = 300
-// Hugging Face cache folders and weight files of the models the sidecar uses:
-// transcriber.py FINAL_MODEL and diarizer.py DIARIZATION_MODEL.
-const REQUIRED_MODELS: [cacheDir: string, weights: string][] = [
-  ['models--mlx-community--whisper-large-v3-mlx', 'weights.npz'],
-  ['models--mlx-community--diar_sortformer_4spk-v1-fp32', 'model.safetensors']
-]
+const LOCAL: SidecarState['location'] = { mode: 'local' }
 
 export class SidecarManager {
   private process: ChildProcess | null = null
   private token = ''
+  /** Set when connected to a department server instead of a local process. */
+  private remote: URL | null = null
   private logs: string[] = []
-  private state: SidecarState = { status: 'stopped', port: null, version: null, error: null }
+  private state: SidecarState = idle(LOCAL)
 
   constructor(private readonly onChange: (state: SidecarState) => void) {}
 
@@ -45,28 +45,31 @@ export class SidecarManager {
     if (this.state.status === 'running' || this.state.status === 'starting') return
     if (this.process) await this.stop()
 
+    let settings
+    try {
+      settings = loadEngineSettings()
+    } catch (err) {
+      this.fail(`Engine settings could not be read: ${(err as Error).message}`, LOCAL)
+      return
+    }
+    if (settings.mode === 'server') {
+      await this.connect(settings.url, settings.key)
+      return
+    }
+    this.remote = null
+
     const sidecarDir = this.sidecarDir()
-    const python = path.join(sidecarDir, '.venv', 'bin', 'python')
+    const python = venvPython(sidecarDir)
     if (!fs.existsSync(python)) {
-      this.fail(`Python environment not found. Run \`uv sync\` in ${sidecarDir} first.`)
+      this.fail(`Python environment not found. Run \`uv sync\` in ${sidecarDir} first.`, LOCAL)
       return
     }
 
-    const modelsDir = path.join(app.getPath('userData'), 'models')
-    const modelCached = REQUIRED_MODELS.every(([dir, weights]) =>
-      isModelDownloaded(path.join(modelsDir, 'hub', dir), weights)
-    )
+    const userData = app.getPath('userData')
     const port = await findFreePort()
     this.token = randomBytes(32).toString('hex')
-    this.setState({ status: 'starting', port, version: null, error: null })
+    this.setState({ ...idle(LOCAL), status: 'starting', port })
     this.log(`[sidecar] starting on ${HOST}:${port}`)
-
-    // Apps launched from Finder only get /usr/bin:/bin:/usr/sbin:/sbin, so tools
-    // like ffmpeg from Homebrew would be missing without this.
-    const inheritedPath = process.env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin'
-    const spawnPath = inheritedPath.includes('/opt/homebrew')
-      ? inheritedPath
-      : `/opt/homebrew/bin:/usr/local/bin:${inheritedPath}`
 
     const child = spawn(
       python,
@@ -84,21 +87,27 @@ export class SidecarManager {
         cwd: sidecarDir,
         env: {
           ...process.env,
-          PATH: spawnPath,
+          ...macPath(),
           SIDECAR_TOKEN: this.token,
-          CLINIC_DATA_DIR: path.join(app.getPath('userData'), 'data'),
+          CLINIC_DATA_DIR: path.join(userData, 'data'),
+          CLINIC_TOOLS_DIR: path.join(userData, 'tools'),
+          // The sidecar exits when this pipe (its stdin) closes: when we stop it, and when
+          // Electron crashes, on every platform.
+          CLINIC_PARENT_PIPE: '1',
           // Enables the sidecar's /dev routes (synthetic demo data) only when run from source.
           ...(app.isPackaged ? {} : { CLINIC_DEV: '1' }),
           // Speech models are downloaded here on first use (Hugging Face cache layout).
-          HF_HOME: modelsDir,
+          // Once they are on disk the sidecar switches Hugging Face offline itself, so a
+          // consultation never causes network traffic.
+          HF_HOME: path.join(userData, 'models'),
           HF_HUB_DISABLE_TELEMETRY: '1',
-          // Once the models are on disk, stop Hugging Face from checking for updates,
-          // so a consultation never causes network traffic.
-          ...(modelCached ? { HF_HUB_OFFLINE: '1' } : {}),
           // Without this, output sits in an 8 KB pipe buffer instead of reaching us.
-          PYTHONUNBUFFERED: '1'
+          PYTHONUNBUFFERED: '1',
+          // Windows consoles default to a legacy code page; German text must survive.
+          PYTHONIOENCODING: 'utf-8'
         },
-        stdio: ['ignore', 'pipe', 'pipe']
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true
       }
     )
     this.process = child
@@ -114,7 +123,7 @@ export class SidecarManager {
       const reason = code !== null ? `exit code ${code}` : `signal ${signal}`
       this.log(`[sidecar] exited (${reason})`)
       if (this.state.status === 'stopping') {
-        this.setState({ status: 'stopped', port: null, version: null, error: null })
+        this.setState(idle(this.state.location))
       } else if (this.state.status !== 'error') {
         this.fail(`The engine stopped unexpectedly (${reason}).`)
       }
@@ -126,18 +135,59 @@ export class SidecarManager {
   async stop(): Promise<void> {
     const child = this.process
     if (!child) {
-      this.setState({ status: 'stopped', port: null, version: null, error: null })
+      this.remote = null
+      this.setState(idle(this.state.location))
       return
     }
     this.setState({ ...this.state, status: 'stopping' })
     await new Promise<void>((resolve) => {
+      // Closing stdin asks the sidecar to shut down cleanly on any platform; SIGTERM and
+      // then SIGKILL follow only if it does not.
+      const termTimer = setTimeout(() => child.kill('SIGTERM'), PIPE_GRACE_MS)
       const killTimer = setTimeout(() => child.kill('SIGKILL'), STOP_TIMEOUT_MS)
       child.once('exit', () => {
+        clearTimeout(termTimer)
         clearTimeout(killTimer)
         resolve()
       })
-      child.kill('SIGTERM')
+      child.stdin?.end()
     })
+  }
+
+  /** Department server: no local process, just a checked connection. */
+  private async connect(url: string, key: string | null): Promise<void> {
+    let base: URL
+    try {
+      base = validateServerUrl(url)
+    } catch (err) {
+      this.fail((err as Error).message, { mode: 'server', url })
+      return
+    }
+    const location: SidecarState['location'] = { mode: 'server', url: base.origin }
+    if (!key) {
+      this.fail('No workstation key is saved for the department server.', location)
+      return
+    }
+    this.remote = base
+    this.token = key
+    this.setState({ ...idle(location), status: 'starting' })
+    this.log(`[sidecar] connecting to ${base.origin}`)
+    try {
+      const res = await this.request('/health', { signal: AbortSignal.timeout(10_000) })
+      if (res.status === 401) throw new Error('The server did not accept this workstation key.')
+      if (!res.ok) throw new Error(`The server answered ${res.status}.`)
+      const body = (await res.json()) as { version?: string; speech?: SpeechInfo | null }
+      this.log(`[sidecar] connected (version ${body.version ?? 'unknown'})`)
+      this.setState({
+        ...this.state,
+        status: 'running',
+        version: body.version ?? null,
+        speech: body.speech ?? null
+      })
+    } catch (err) {
+      this.remote = null
+      this.fail(`Could not reach the department server: ${(err as Error).message}`, location)
+    }
   }
 
   async restart(): Promise<void> {
@@ -147,9 +197,14 @@ export class SidecarManager {
 
   /** Authenticated request to the sidecar. Only the main process holds the token. */
   async request(route: string, init: RequestInit = {}): Promise<Response> {
-    if (!this.state.port) throw new Error('Sidecar is not running')
     const headers = new Headers(init.headers)
     headers.set('Authorization', `Bearer ${this.token}`)
+    if (this.remote) {
+      // Chromium's network stack: it trusts the operating system's certificates, so a
+      // server certificate from the hospital's own CA works without extra setup.
+      return net.fetch(new URL(route, this.remote).toString(), { ...init, headers })
+    }
+    if (!this.state.port) throw new Error('Sidecar is not running')
     return fetch(`http://${HOST}:${this.state.port}${route}`, { ...init, headers })
   }
 
@@ -227,9 +282,14 @@ export class SidecarManager {
       try {
         const res = await this.request('/health', { signal: AbortSignal.timeout(1_000) })
         if (res.ok) {
-          const body = (await res.json()) as { version?: string }
+          const body = (await res.json()) as { version?: string; speech?: SpeechInfo | null }
           this.log(`[sidecar] healthy (version ${body.version ?? 'unknown'})`)
-          this.setState({ ...this.state, status: 'running', version: body.version ?? null })
+          this.setState({
+            ...this.state,
+            status: 'running',
+            version: body.version ?? null,
+            speech: body.speech ?? null
+          })
           return
         }
       } catch {
@@ -247,9 +307,9 @@ export class SidecarManager {
     return path.resolve(app.getAppPath(), '..', 'sidecar')
   }
 
-  private fail(error: string): void {
+  private fail(error: string, location: SidecarState['location'] = this.state.location): void {
     this.log(`[sidecar] error: ${error}`)
-    this.setState({ status: 'error', port: null, version: null, error })
+    this.setState({ ...idle(location), status: 'error', error })
   }
 
   private setState(next: SidecarState): void {
@@ -270,11 +330,25 @@ export class SidecarManager {
   }
 }
 
-/** True once a snapshot with the weights file exists, so a half-finished download doesn't count. */
-function isModelDownloaded(cacheDir: string, weights: string): boolean {
-  const snapshots = path.join(cacheDir, 'snapshots')
-  if (!fs.existsSync(snapshots)) return false
-  return fs.readdirSync(snapshots).some((rev) => fs.existsSync(path.join(snapshots, rev, weights)))
+function idle(location: SidecarState['location']): SidecarState {
+  return { status: 'stopped', port: null, version: null, error: null, location, speech: null }
+}
+
+/** The uv virtual environment's Python: Scripts\\python.exe on Windows, bin/python elsewhere. */
+function venvPython(sidecarDir: string): string {
+  return process.platform === 'win32'
+    ? path.join(sidecarDir, '.venv', 'Scripts', 'python.exe')
+    : path.join(sidecarDir, '.venv', 'bin', 'python')
+}
+
+/** Apps launched from the macOS Finder only get /usr/bin:/bin:/usr/sbin:/sbin, so tools
+ * from Homebrew would be missing. Windows and Linux keep the inherited PATH as it is. */
+function macPath(): Record<string, string> {
+  if (process.platform !== 'darwin') return {}
+  const inherited = process.env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin'
+  return inherited.includes('/opt/homebrew')
+    ? {}
+    : { PATH: `/opt/homebrew/bin:/usr/local/bin:${inherited}` }
 }
 
 async function parseBody(res: Response): Promise<unknown> {

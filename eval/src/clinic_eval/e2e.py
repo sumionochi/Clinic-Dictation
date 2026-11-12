@@ -22,6 +22,7 @@ extraction/<name>/gold.json.
 
 import json
 import os
+import platform
 import time
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -107,16 +108,18 @@ def run(case_names: list[str] | None, model: str, language: str | None, with_ref
     from clinic_sidecar.agents.graph import extract_facts
     from clinic_sidecar.agents.llm import OllamaLLM
     from clinic_sidecar.agents.schema import TranscriptLine
-    from clinic_sidecar.diarizer import SortformerDiarizer
+    from clinic_sidecar import engines
     from clinic_sidecar.speaker_merge import split_by_speaker
-    from clinic_sidecar.transcriber import TranscriptionWorker, WhisperTranscriber
+    from clinic_sidecar.transcriber import TranscriptionWorker
 
     cases = [c for c in list_cases(case_names) if gold_path(c) and c.audio_path.exists()]
     if not cases:
         raise SystemExit("No case has audio, reference.tsv and gold facts. See eval/README.md.")
     terms = load_terms(EVAL_DIR / "terms" / "medical_de.txt")
     negations = load_terms(EVAL_DIR / "terms" / "negation_de.txt")
-    transcriber, diarizer, worker = WhisperTranscriber(), SortformerDiarizer(), TranscriptionWorker()
+    speech = engines.choose()
+    transcriber, _, diarizer = engines.build(speech)
+    worker = TranscriptionWorker()
     silence = np.zeros(16_000, dtype=np.float32)
     worker.submit(lambda: (transcriber.transcribe(silence, language), diarizer.diarize(silence))).result()
 
@@ -131,7 +134,8 @@ def run(case_names: list[str] | None, model: str, language: str | None, with_ref
         segments = worker.submit(lambda a=audio: transcriber.transcribe(a, language)).result()
         transcribe_s = time.monotonic() - t0
         t0 = time.monotonic()
-        turns = worker.submit(lambda a=audio: diarizer.diarize(a)).result()
+        people = len({t.speaker for t in ref_turns})
+        turns = worker.submit(lambda a=audio, n=people: diarizer.diarize(a, max_speakers=n)).result()
         diarize_s = time.monotonic() - t0
         labelled = split_by_speaker(segments, turns)
 
@@ -191,7 +195,13 @@ def run(case_names: list[str] | None, model: str, language: str | None, with_ref
             }
         )
     worker.shutdown()
-    return {"run_at": datetime.now().isoformat(timespec="seconds"), "model": model, "language": language, "cases": rows}
+    return {
+        "run_at": datetime.now().isoformat(timespec="seconds"),
+        "model": model,
+        "speech": {"transcriber": transcriber.model_name, "diarizer": diarizer.model_name},
+        "language": language,
+        "cases": rows,
+    }
 
 
 def _pct(x: float | None) -> str:
@@ -200,11 +210,13 @@ def _pct(x: float | None) -> str:
 
 def report_markdown(data: dict) -> str:
     rows = data["cases"]
+    # Reports from before the backend choice existed were all MLX on the MacBook Air M5.
+    speech = data.get("speech") or {"transcriber": "Whisper large-v3 (MLX)", "diarizer": "Sortformer"}
     out = [
         f"# End-to-end evaluation, {data['run_at'][:16].replace('T', ' ')}",
         "",
-        f"Speech: Whisper large-v3 (MLX) · speakers: Sortformer · agents and baseline: {data['model']} (Ollama). "
-        "All local on one MacBook Air M5 (16 GB).",
+        f"Speech: {speech['transcriber']} · speakers: {speech['diarizer']} · agents and baseline: {data['model']} (Ollama). "
+        f"All local, on {platform.platform(terse=True)} ({platform.machine()}).",
         "",
         "## Per case",
         "",

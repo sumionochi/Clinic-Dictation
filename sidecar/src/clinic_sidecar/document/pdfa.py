@@ -8,16 +8,13 @@ that veraPDF does not accept, as with the HL7 validator for FHIR.
 """
 
 import os
-import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-GS_CANDIDATES = ["/opt/homebrew/bin/gs", "/usr/local/bin/gs"]
-ICC_CANDIDATES = ["/opt/homebrew/share/ghostscript/iccprofiles/srgb.icc", "/usr/local/share/ghostscript/iccprofiles/srgb.icc"]
-VERAPDF = Path.home() / "Library" / "Application Support" / "clinic-dictation" / "tools" / "verapdf" / "verapdf"
-JAVA_HOME_CANDIDATES = ["/opt/homebrew/opt/openjdk@21", "/opt/homebrew/opt/openjdk@17"]
+from clinic_sidecar.platform_tools import find_ghostscript, find_java, java_home, verapdf_path
+
 
 
 class PdfaUnavailable(RuntimeError):
@@ -39,10 +36,6 @@ class PdfMetadata:
     keywords: str
 
 
-def _first(paths: list[str]) -> str | None:
-    return next((p for p in paths if Path(p).exists()), None) or None
-
-
 def _ps_string(text: str) -> str:
     """A PostScript string for pdfmark. Non-ASCII goes in as UTF-16BE with BOM,
     which is how PDF text strings carry it."""
@@ -52,10 +45,13 @@ def _ps_string(text: str) -> str:
 
 
 def to_pdfa(pdf: bytes, meta: PdfMetadata) -> bytes:
-    gs = os.environ.get("CLINIC_GS") or shutil.which("gs") or _first(GS_CANDIDATES)
-    icc = _first(ICC_CANDIDATES)
-    if not gs or not icc:
-        raise PdfaUnavailable("Ghostscript with its sRGB profile is needed for PDF/A (brew install ghostscript).")
+    found = find_ghostscript()
+    if found is None:
+        raise PdfaUnavailable("Ghostscript with its sRGB ICC profile is needed for PDF/A (see README, Setup).")
+    gs, icc = found
+    # PostScript reads the profile path as a string literal: forward slashes work on
+    # Windows too, while backslashes would be taken as escapes.
+    icc_ps = Path(icc).as_posix()
     with tempfile.TemporaryDirectory() as tmp:
         src, out, defs = Path(tmp) / "in.pdf", Path(tmp) / "out.pdf", Path(tmp) / "pdfa_def.ps"
         src.write_bytes(pdf)
@@ -65,7 +61,7 @@ def to_pdfa(pdf: bytes, meta: PdfMetadata) -> bytes:
             f"""%!
 [ /Title {_ps_string(meta.title)} /Author {_ps_string(meta.author)}
   /Subject {_ps_string(meta.subject)} /Keywords {_ps_string(meta.keywords)} /DOCINFO pdfmark
-/ICCProfile ({icc}) def
+/ICCProfile ({icc_ps}) def
 [/_objdef {{icc_PDFA}} /type /stream /OBJ pdfmark
 [{{icc_PDFA}} << /N 3 >> /PUT pdfmark
 [{{icc_PDFA}} ICCProfile (r) file /PUT pdfmark
@@ -91,18 +87,19 @@ def to_pdfa(pdf: bytes, meta: PdfMetadata) -> bytes:
 
 
 def validator_available() -> bool:
-    return VERAPDF.exists() and _first(JAVA_HOME_CANDIDATES) is not None
+    return verapdf_path().exists() and find_java() is not None
 
 
 def validate(pdf: bytes, flavour: str = "2b") -> PdfaReport:
     if not validator_available():
-        raise PdfaUnavailable(f"veraPDF not found at {VERAPDF}")
-    env = {**os.environ, "JAVA_HOME": _first(JAVA_HOME_CANDIDATES) or ""}
+        raise PdfaUnavailable(f"veraPDF (and a Java 17+ for it) not found at {verapdf_path()}")
+    java = find_java()
+    env = {**os.environ, "JAVA_HOME": java_home(java) if java else ""}
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "doc.pdf"
         path.write_bytes(pdf)
         proc = subprocess.run(
-            [str(VERAPDF), "--flavour", flavour, "--format", "text", str(path)],
+            [str(verapdf_path()), "--flavour", flavour, "--format", "text", str(path)],
             capture_output=True, text=True, timeout=180, env=env,
         )
     text = proc.stdout
