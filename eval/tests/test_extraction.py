@@ -1,6 +1,10 @@
+import pytest
+
 from clinic_eval.extraction import (
     GoldFact,
+    details_match,
     load_cases,
+    medication_history,
     names_match,
     score_contradictions,
     score_facts,
@@ -83,3 +87,48 @@ def test_roleplay_kit_is_well_formed() -> None:
     assert {r[0] for r in rows} == {"arzt", "patient", "begleitung"}
     gold = json.loads(script.with_name("roleplay-01-atemnot.gold.json").read_text(encoding="utf-8"))
     assert len(gold["facts"]) >= 20 and gold["contradictions"] == ["Torasemid"]
+
+
+# ── Medication history ───────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "details, keywords, ok",
+    [
+        ("fünf Milligramm morgens", ["5", "morgens"], True),
+        ("5 mg 1-0-0", ["5", "morgens"], True),
+        ("von 2,5 auf 5 mg erhöht", ["5"], True),
+        ("2,5 mg", ["5"], False),  # the old dose is not the new one
+        ("fünfhundert", ["5"], False),
+        ("1000 mg", ["1000", "zweimal"], False),  # the frequency is missing
+        ("vierhundert bei Bedarf", ["400", "bedarf"], True),
+        ("500 mg twice a day", ["500", "twice"], True),
+        (None, ["5"], False),
+    ],
+)
+def test_dose_and_timing_keywords(details, keywords, ok) -> None:
+    assert details_match(details, keywords) is ok
+
+
+def test_medication_history_is_scored_on_its_own() -> None:
+    gold = [
+        GoldFact("medication", [("Ramipril", "present")], ["5", "morgens"]),
+        GoldFact("medication", [("Simvastatin", "past")]),
+        GoldFact("allergy", [("Penicillin", "present")]),
+        GoldFact("symptom", [("Husten", "present")]),
+    ]
+    facts = [
+        {"category": "medication", "name": "Ramipril", "assertion": "present", "details": "5 mg"},
+        {"category": "medication", "name": "Simvastatin", "assertion": "present"},  # stopped, recorded as taken
+        {"category": "symptom", "name": "Husten", "assertion": "present"},
+    ]
+    m = medication_history(facts, gold)
+    assert (m.true_positives, m.false_negatives, m.assertion_errors) == (1, 2, 1)
+    assert (m.details_checked, m.details_correct) == (1, 0)  # "morgens" missing
+
+
+def test_new_medication_cases_load() -> None:
+    names = {c.name for c in load_cases()}
+    assert {"med-polypharmacy", "med-plan-discrepancy", "med-mixed-language"} <= names
+    case = next(c for c in load_cases(["med-polypharmacy"]))
+    assert next(g for g in case.gold if g.label == "Ramipril").details == ["5", "morgens"]

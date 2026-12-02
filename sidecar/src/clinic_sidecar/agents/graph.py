@@ -1,6 +1,6 @@
 """The extraction pipeline as a LangGraph graph.
 
-    extract ─► check ─► verify ─┬─► finalize
+    extract ─► check ─► verify ─┬─► sweep (once) ─► check ─► verify ─► …
                 ▲               │
                 └──── retry ◄───┘  (rejected facts, with the reason, at most MAX_RETRIES times)
 
@@ -11,6 +11,11 @@
            neighbours. A separate call, so the model is not grading its own answer
            in the same breath.
 - retry:   facts that failed go back to the extractor with the reason.
+- sweep:   one more call that looks only for medications and allergies missing
+           from what was accepted (brand names, drugs known by description,
+           over-the-counter, as-needed, stopped, mentioned by a companion). Missed
+           medications are the most common and most dangerous gap in an admission
+           history; anything it finds goes through check and verify like the rest.
 - finalize: merges duplicates. Facts that still fail are returned as rejected,
            with the reason, never silently dropped.
 
@@ -29,7 +34,7 @@ from pydantic import Field, create_model
 from clinic_sidecar.agents import prompts
 from clinic_sidecar.agents.evidence import cited_context, evidence_problems, relocate_evidence
 from clinic_sidecar.agents.llm import LLM, LLMError
-from clinic_sidecar.agents.schema import Fact, Facts, TranscriptLine, Verification
+from clinic_sidecar.agents.schema import Fact, Facts, MedicationFacts, TranscriptLine, Verification
 
 MAX_RETRIES = 1
 
@@ -67,6 +72,7 @@ class State(TypedDict):
     failed: list[tuple[Fact, str]]
     evidenced: list[Fact]  # every fact that passed the evidence check, any round
     retries: int
+    swept: bool
     log: list[str]
 
 
@@ -96,11 +102,32 @@ def build_graph(llm: LLM):
                 "retries": state["retries"] + 1,
                 "log": state["log"] + [f"retry {state['retries'] + 1} failed: {exc}"],
             }
+        # A fact sent back but not returned stays rejected, with its reason: never
+        # silently dropped.
+        returned = {_key(f) for f in out.facts}
         return {
             "candidates": out.facts,
-            "failed": [],
+            "failed": [(f, why) for f, why in state["failed"] if _key(f) not in returned],
             "retries": state["retries"] + 1,
             "log": state["log"] + [f"retry {state['retries'] + 1}: {len(state['failed'])} sent back, {len(out.facts)} returned"],
+        }
+
+    def sweep(state: State) -> dict:
+        recorded = [f for f in state["accepted"] if f.category in ("medication", "allergy")]
+        try:
+            out = llm.structured(
+                "sweep", prompts.SWEEP_SYSTEM, prompts.sweep_user(state["lines"], recorded), MedicationFacts
+            )
+        except LLMError as exc:
+            # The sweep only adds; without it the record is what it was before.
+            return {"swept": True, "candidates": [], "log": state["log"] + [f"sweep failed: {exc}"]}
+        have = {_key(f) for f in state["accepted"]}
+        new = [Fact.model_validate(f.model_dump()) for f in out.facts]
+        new = [f for f in new if _key(f) not in have]
+        return {
+            "swept": True,
+            "candidates": new,
+            "log": state["log"] + [f"sweep: {len(new)} missing medications/allergies proposed"],
         }
 
     def check(state: State) -> dict:
@@ -152,18 +179,22 @@ def build_graph(llm: LLM):
         }
 
     def after_verify(state: State) -> str:
-        return "retry" if state["failed"] and state["retries"] < MAX_RETRIES else END
+        if state["failed"] and state["retries"] < MAX_RETRIES:
+            return "retry"
+        return "sweep" if not state["swept"] else END
 
     graph = StateGraph(State)
     graph.add_node("extract", extract)
     graph.add_node("check", check)
     graph.add_node("verify", verify)
     graph.add_node("retry", retry)
+    graph.add_node("sweep", sweep)
     graph.set_entry_point("extract")
     graph.add_edge("extract", "check")
     graph.add_edge("check", "verify")
-    graph.add_conditional_edges("verify", after_verify, {"retry": "retry", END: END})
+    graph.add_conditional_edges("verify", after_verify, {"retry": "retry", "sweep": "sweep", END: END})
     graph.add_edge("retry", "check")
+    graph.add_edge("sweep", "check")
     return graph.compile()
 
 
@@ -207,7 +238,16 @@ def extract_facts(lines: list[TranscriptLine], llm: LLM) -> ExtractionResult:
     start = time.monotonic()
     calls_before = llm.log.calls
     state = build_graph(llm).invoke(
-        {"lines": lines, "candidates": [], "accepted": [], "failed": [], "evidenced": [], "retries": 0, "log": []}
+        {
+            "lines": lines,
+            "candidates": [],
+            "accepted": [],
+            "failed": [],
+            "evidenced": [],
+            "retries": 0,
+            "swept": False,
+            "log": [],
+        }
     )
     facts = finalize(state["accepted"])
     contradictions = find_contradictions(state["evidenced"])

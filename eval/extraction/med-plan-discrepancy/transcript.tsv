@@ -1,0 +1,29 @@
+# The doctor reads the patient's medication plan aloud and checks each line with her. Traps: drugs
+# known only by description, a drug on the plan she no longer takes (a discrepancy the doctor must
+# see), insulin units, a denied anticoagulant, and hay fever as the only allergy.
+arzt	Frau Yilmaz, Sie haben Ihren Medikationsplan dabei. Ich lese vor, und Sie sagen mir, ob das stimmt.
+patient	Ja, gern.
+arzt	Hier steht Amlodipin, fünf Milligramm, morgens.
+patient	Das nehme ich eigentlich nicht mehr. Davon hatte ich so geschwollene Knöchel, das habe ich vor zwei Monaten weggelassen.
+arzt	Weiß Ihr Hausarzt davon?
+patient	Nein, das habe ich ihm noch nicht gesagt.
+arzt	Dann steht hier Lantus.
+patient	Ja, zwanzig Einheiten abends, das spritze ich jeden Tag.
+arzt	ASS hundert?
+patient	Ja, eine morgens.
+arzt	Und L-Thyroxin, fünfzig Mikrogramm?
+patient	Ja, nüchtern vor dem Frühstück.
+arzt	Gibt es etwas, das nicht auf dem Plan steht?
+patient	Die kleine weiße Tablette für den Blutdruck, die mir der Kardiologe neu gegeben hat. Den Namen weiß ich nicht.
+arzt	Seit wann?
+patient	Seit drei Wochen, eine am Morgen.
+arzt	Und eine Wassertablette?
+patient	Ja, wenn die Beine dick sind, nehme ich eine halbe.
+arzt	Nehmen Sie Blutverdünner wie Marcumar oder Xarelto?
+patient	Nein, so etwas nehme ich nicht.
+arzt	Haben Sie Allergien?
+patient	Nur Heuschnupfen im Frühjahr.
+arzt	Gegen Medikamente?
+patient	Gegen Medikamente nichts.
+arzt	Rauchen Sie?
+patient	Nein, nie.

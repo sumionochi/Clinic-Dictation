@@ -1,7 +1,8 @@
 from clinic_sidecar.agents.evidence import cited_context, evidence_problems, relocate_evidence
 from clinic_sidecar.agents.graph import extract_facts, finalize, find_contradictions
 from clinic_sidecar.agents.llm import CallLog
-from clinic_sidecar.agents.schema import Evidence, Fact, Facts, TranscriptLine, Verification
+from clinic_sidecar.agents.llm import LLMError
+from clinic_sidecar.agents.schema import Evidence, Fact, Facts, MedicationFacts, TranscriptLine, Verification
 
 LINES = [
     TranscriptLine(line=1, speaker="Doctor", text="Nehmen Sie Medikamente?"),
@@ -22,18 +23,25 @@ def fact(name: str, assertion: str = "present", category: str = "medication", ev
 
 
 class ScriptedLLM:
-    """Answers each call name from a queue; verify answers by fact name."""
+    """Answers each call name from a queue; verify answers by fact name. The
+    medication sweep finds nothing unless `sweep` says otherwise."""
 
     model = "scripted"
 
-    def __init__(self, extract: list[list[Fact]], verdicts: dict[str, list[str]]) -> None:
+    def __init__(self, extract: list[list[Fact]], verdicts: dict[str, list[str]], sweep=None) -> None:
         self.extract = list(extract)
         self.verdicts = {k: list(v) for k, v in verdicts.items()}
+        self.sweep = sweep or []
         self.log = CallLog()
 
     def structured(self, name, system, user, schema, max_tokens=4000):
         self.log.calls += 1
         self.log.names.append(name)
+        if name == "sweep":
+            if isinstance(self.sweep, Exception):
+                raise self.sweep
+            self.last_sweep_prompt = user
+            return MedicationFacts(facts=[f.model_dump() for f in self.sweep])
         if name in ("extract", "retry"):
             return Facts(facts=self.extract.pop(0))
         claim_text = user.split("Claim to check:\n")[1]
@@ -60,7 +68,7 @@ def test_good_facts_pass_in_one_round() -> None:
     assert [f.name for f in result.facts] == ["Ramipril", "Fieber"]
     assert result.rejected == []
     assert result.rounds == 1
-    assert llm.log.names == ["extract", "verify", "verify"]
+    assert llm.log.names == ["extract", "verify", "verify", "sweep"]
 
 
 def test_made_up_quote_is_sent_back_and_fixed() -> None:
@@ -69,7 +77,7 @@ def test_made_up_quote_is_sent_back_and_fixed() -> None:
     llm = ScriptedLLM([[bad], [good]], {"Ramipril": ["supported"]})
     result = extract_facts(LINES, llm)
     assert [f.evidence[0].quote for f in result.facts] == ["Ramipril fünf Milligramm"]
-    assert llm.log.names == ["extract", "retry", "verify"]
+    assert llm.log.names == ["extract", "retry", "verify", "sweep"]
 
 
 def test_wrong_assertion_retried_then_rejected_with_reason() -> None:
@@ -141,3 +149,49 @@ def test_failed_retry_keeps_verified_facts() -> None:
     assert [f.name for f in result.facts] == ["Ramipril"]
     assert [r.fact.name for r in result.rejected] == ["Fieber"]
     assert any("retry 1 failed" in line for line in result.log)
+
+
+# ── Medication sweep ─────────────────────────────────────────────────────────
+
+MED_LINES = LINES + [
+    TranscriptLine(line=5, speaker="Companion", text="Und das Spray für die Lunge, das Spiriva."),
+    TranscriptLine(line=6, speaker="Patient", text="Gegen Penicillin bin ich allergisch."),
+]
+
+
+def test_sweep_adds_a_missed_medication_after_verification() -> None:
+    spiriva = fact("Spiriva", ev=((5, "das Spiriva"),))
+    llm = ScriptedLLM([[fact("Ramipril")]], {"Ramipril": ["supported"], "Spiriva": ["supported"]}, sweep=[spiriva])
+    result = extract_facts(MED_LINES, llm)
+    assert [f.name for f in result.facts] == ["Ramipril", "Spiriva"]
+    assert llm.log.names == ["extract", "verify", "sweep", "verify"]
+    assert "Ramipril" in llm.last_sweep_prompt  # it is told what is already recorded
+
+
+def test_sweep_findings_face_the_same_checks() -> None:
+    made_up = fact("Penicillin", category="allergy", ev=((6, "Penicillin macht Ausschlag"),))
+    rejected_by_verifier = fact("Spiriva", "absent", ev=((5, "das Spiriva"),))
+    # Both go back once in the retry, which returns nothing: they stay rejected with their reasons.
+    llm = ScriptedLLM(
+        [[fact("Ramipril")], []], {"Ramipril": ["supported"], "Spiriva": ["wrong_assertion"]},
+        sweep=[made_up, rejected_by_verifier],
+    )
+    result = extract_facts(MED_LINES, llm)
+    assert [f.name for f in result.facts] == ["Ramipril"]
+    reasons = {r.fact.name: r.reason for r in result.rejected}
+    assert reasons["Penicillin"].startswith("Evidence check")
+    assert reasons["Spiriva"].startswith("Verifier")
+
+
+def test_sweep_does_not_repeat_what_is_recorded() -> None:
+    llm = ScriptedLLM([[fact("Ramipril")]], {"Ramipril": ["supported"]}, sweep=[fact("Ramipril")])
+    result = extract_facts(MED_LINES, llm)
+    assert [f.name for f in result.facts] == ["Ramipril"]
+    assert llm.log.names == ["extract", "verify", "sweep"]
+
+
+def test_a_failed_sweep_keeps_the_record() -> None:
+    llm = ScriptedLLM([[fact("Ramipril")]], {"Ramipril": ["supported"]}, sweep=LLMError("timeout"))
+    result = extract_facts(MED_LINES, llm)
+    assert [f.name for f in result.facts] == ["Ramipril"]
+    assert any(line.startswith("sweep failed") for line in result.log)

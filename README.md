@@ -80,7 +80,7 @@ every decision to the doctor:
 | **Live help** | While recording, a quick transcript is made every ~20 seconds. A checklist shows which admission topics (complaint, onset, medication, allergies, history, operations, smoking and alcohol, living situation) have not come up yet. |
 | **Transcription** | Whisper large-v3 transcribes German, English or mixed-language speech: on the Apple GPU (MLX), an NVIDIA GPU or the CPU. Speakers are told apart (Sortformer on a Mac, sherpa-onnx elsewhere, never more voices than people who consented), and the doctor matches each voice to a person present. |
 | **Drafting** | Local agents (LangGraph + Ollama, `qwen3:8b`) extract facts with quoted evidence. A deterministic check confirms each quote is really in the transcript, and a verifier agent checks each fact again. Contradictions ("takes Apixaban" … "stopped Apixaban") are flagged for the doctor. |
-| **Review** | Facts are grouped by section, each marked *yes*, *no (denied)* or *previously*. Clicking a line reference highlights the exact words in the transcript. The doctor edits, removes or restores facts, then approves. Approving deletes the audio. |
+| **Review** | Facts are grouped by section, each marked *yes*, *no (denied)* or *previously*. Clicking a line reference highlights the exact words in the transcript. Statements by the patient or a companion that no fact uses are marked, so a missed medication or allergy is easy to spot. The doctor edits, removes or restores facts, then approves. Approving deletes the audio. |
 | **Export** | A **FHIR R4 document Bundle**, checked by the official HL7 validator, with a Provenance resource quoting the transcript for every fact. Also a **German PDF/A-2b document**, checked by veraPDF, with the consents, all facts with their quotes, open questions and the log of the doctor's changes. |
 | **Language** | The interface switches between English and German from the sidebar. The consent statement is always shown in both languages, and the exported document is always German. |
 
@@ -163,7 +163,9 @@ its own.
   *evidence check* (deterministic; moves a miscounted line reference to the nearby
   line that really holds the quote) → *contradiction check* → *verify* (one call
   per fact; the verifier sees a plain sentence and writes its reason before its
-  verdict) → *retry once* with the reason → *finalize*. A one-prompt baseline
+  verdict) → *retry once* with the reason → *medication sweep* (one more pass that
+  looks only for medications and allergies still missing; its findings face the
+  same checks) → *finalize*. A one-prompt baseline
   (`agents/baseline.py`) is kept for comparison.
 - **FHIR** (`fhir/`): a deterministic mapper builds an R4 document Bundle. It
   contains Condition, MedicationStatement, AllergyIntolerance, Procedure and
@@ -208,8 +210,14 @@ a laptop gives output a doctor can trust and check.
 **Agent pipeline**
 
 - **Split into checkable steps:** extract → evidence check → contradiction check →
-  verify → retry once → finalize (`agents/graph.py`), so every error shows up at
-  one step and can be measured there.
+  verify → retry once → medication sweep → finalize (`agents/graph.py`), so every
+  error shows up at one step and can be measured there.
+- **Focus on the admission medication history.** Studies of admission histories
+  find errors for roughly a quarter to half of patients, and missed allergies and
+  medications are the largest error group in a 2026 audit of commercial scribes.
+  So a dedicated sweep looks for what the first pass missed (brand names, drugs
+  known only by description, over-the-counter, as-needed, stopped, mentioned by a
+  companion), and Review marks every patient statement no fact uses.
 - **Code where code is enough.** The evidence check and the contradiction check
   are plain code, not model calls. The evidence check moves a miscounted line
   reference to the nearby line that really holds the quote, and only rejects a
@@ -497,9 +505,15 @@ the pipeline. Full details are in [`eval/README.md`](eval/README.md).
 | `uv run clinic-eval synth` | Renders synthetic smoke-test cases with macOS voices |
 | `uv run clinic-eval add <name> --latest --script <tsv>` | Imports the latest recording from the app as a test case |
 | `uv run clinic-eval run` | WER/CER, medical-term recall, negation recall, speaker accuracy, live-pass WER, speed |
-| `uv run clinic-eval extract` | Agents vs. one-prompt baseline: precision, recall, assertion flips, contradictions, model calls |
+| `uv run clinic-eval extract` | Agents vs. one-prompt baseline: precision, recall, assertion flips, contradictions, model calls; plus medications and allergies alone, with dose accuracy |
 | `uv run clinic-eval fhir <results.json>` | Maps facts to FHIR bundles and validates every one |
 | `uv run clinic-eval e2e` | Everything end to end, with a Markdown report |
+
+Three admission cases test the medication history (`eval/extraction/med-*`): a
+patient on eleven drugs whose wife remembers the eye drops and inhaler, a patient
+whose medication plan lists a drug she stopped, and an English-speaking patient
+whose son mentions his own sleeping pill. Their gold facts list the words a correct
+dose and timing must contain.
 
 A ready-made role-play script with gold facts is in
 `eval/scripts/roleplay-01-atemnot.tsv`. It is an 8–10 minute shortness-of-breath

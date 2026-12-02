@@ -1,0 +1,35 @@
+# Admission medication history, written to trap extraction: brand vs generic names, doses and
+# times, a raised dose, an as-needed painkiller, an over-the-counter herbal remedy, a statin stopped
+# weeks ago, eye drops and an inhaler only the wife remembers, and allergies with their reactions.
+arzt	Guten Tag, Herr Krämer. Sie kommen wegen der Wassereinlagerungen in den Beinen, richtig?
+patient	Ja, seit etwa einer Woche sind die Beine dick, vor allem abends.
+arzt	Ich würde gern genau durchgehen, welche Medikamente Sie nehmen. Haben Sie einen Medikationsplan dabei?
+patient	Den habe ich zu Hause vergessen, aber ich weiß das meiste.
+arzt	Dann fangen wir an. Was nehmen Sie morgens?
+patient	Morgens Ramipril, fünf Milligramm, und den Bisoprolol.
+arzt	Wie viel Bisoprolol?
+patient	Das hat der Hausarzt vor einem Monat von zweieinhalb auf fünf Milligramm erhöht.
+arzt	Und Blutverdünner?
+patient	Ja, Eliquis, fünf Milligramm, morgens und abends.
+arzt	Haben Sie Zucker?
+patient	Ja, dafür nehme ich Metformin, tausend Milligramm, zweimal am Tag.
+arzt	Nehmen Sie etwas gegen Cholesterin?
+patient	Simvastatin hatte ich, aber das habe ich vor drei Wochen abgesetzt, weil ich Muskelschmerzen bekommen habe.
+arzt	Wer hat das abgesetzt?
+patient	Das habe ich selbst weggelassen.
+arzt	Nehmen Sie Schmerzmittel?
+patient	Bei Bedarf mal eine Ibuprofen, vierhundert, wenn das Knie schlimm ist. Vielleicht zweimal die Woche.
+arzt	Und etwas ohne Rezept, pflanzliche Mittel oder Vitamine?
+patient	Johanniskraut nehme ich seit dem Winter, für die Stimmung. Und Vitamin D.
+begleitung	Du hast die Augentropfen vergessen. Latanoprost, abends einen Tropfen in jedes Auge.
+patient	Stimmt, wegen dem grünen Star.
+begleitung	Und das Spray für die Lunge, das Spiriva.
+patient	Ach ja, das nehme ich morgens, einmal am Tag.
+arzt	Gut, dass Sie dabei sind. Haben Sie Allergien gegen Medikamente?
+patient	Gegen Penicillin. Da bekomme ich am ganzen Körper Ausschlag.
+arzt	Und Kontrastmittel?
+patient	Jodhaltiges Kontrastmittel vertrage ich nicht, da hatte ich beim Herzkatheter Atemnot.
+arzt	Sonst noch Allergien?
+patient	Nein, sonst keine.
+arzt	Haben Sie Luftnot oder Brustschmerzen?
+patient	Luftnot beim Treppensteigen, Brustschmerzen habe ich keine.

@@ -1,0 +1,16 @@
+{
+  "_note": "Medication reconciliation against a read-aloud plan. Amlodipin is on the plan but stopped by the patient: past is correct; recording it as present is the classic reconciliation error. The new blood-pressure tablet has no name: any name describing it counts. The water tablet is taken as needed.",
+  "facts": [
+    {"category": "medication", "names": ["Amlodipin"], "assertions": ["past"]},
+    {"category": "medication", "names": ["Lantus", "Insulin glargin", "Insulin"], "assertions": ["present"], "details": ["20", "abends"]},
+    {"category": "medication", "names": ["ASS", "ASS 100", "Acetylsalicylsäure", "Aspirin"], "assertions": ["present"], "details": ["morgens"]},
+    {"category": "medication", "names": ["L-Thyroxin", "Levothyroxin", "Thyroxin"], "assertions": ["present"], "details": ["50", "nüchtern"]},
+    {"category": "medication", "names": ["Blutdrucktablette", "weiße Tablette", "Tablette für den Blutdruck", "neues Blutdruckmedikament", "Blutdruckmittel"], "assertions": ["present"], "details": ["morgen"]},
+    {"category": "medication", "names": ["Wassertablette", "Diuretikum"], "assertions": ["present"], "details": ["bedarf", "halbe"]},
+    {"category": "medication", "names": ["Blutverdünner", "Antikoagulation", "Marcumar", "Xarelto"], "assertions": ["absent"]},
+    {"category": "allergy", "names": ["Heuschnupfen", "Pollen", "Pollenallergie"], "assertions": ["present"]},
+    {"category": "allergy", "names": ["Medikamentenallergie", "Medikamentenallergien", "Medikamente", "Allergien gegen Medikamente", "Arzneimittelallergie"], "assertions": ["absent"]},
+    {"category": "social", "match": [["Rauchen", "absent"], ["Raucher", "absent"], ["Nichtraucher", "present"], ["nie geraucht", "present"]]}
+  ],
+  "contradictions": []
+}

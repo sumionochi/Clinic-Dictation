@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from clinic_sidecar.agents.llm import CallLog, LLMError
-from clinic_sidecar.agents.schema import Evidence, Fact, Facts, Verification
+from clinic_sidecar.agents.schema import Evidence, Fact, Facts, MedicationFacts, Verification
 from clinic_sidecar.fhir.validator import Issue, ValidationReport
 from clinic_sidecar.main import create_app
 from tests.test_recording import AUTH, ONE_SECOND, FakeDiarizer, FakeTranscriber, consented_session, post_audio, wait_for
@@ -22,6 +22,8 @@ class FakeLLM:
     def structured(self, name, system, user, schema, max_tokens=4000):
         if self.fail:
             raise LLMError("Ollama is not running")
+        if name == "sweep":
+            return MedicationFacts(facts=[])
         if name in ("extract", "retry"):
             return Facts(
                 facts=[
