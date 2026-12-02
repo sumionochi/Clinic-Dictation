@@ -195,13 +195,16 @@ def medication_history(facts: list[dict], gold: list[GoldFact]) -> FactScore:
     )
 
 
-# Spoken numbers as digits, longest first so "fünfhundert" is not read as "fünf".
+# Spoken numbers as digits. Each is matched as a whole word, so the "ten" in
+# "Tabletten" or the "fünf" in "fünfzehn" is not read as a number; multi-word
+# forms come first so "five hundred" is not read as "five".
 _NUMBERS = [
     ("zweieinhalb", "2.5"), ("vierhundert", "400"), ("fünfhundert", "500"), ("five hundred", "500"),
     ("four hundred", "400"), ("tausend", "1000"), ("thousand", "1000"), ("hundert", "100"), ("hundred", "100"),
     ("fünfzig", "50"), ("fifty", "50"), ("vierzig", "40"), ("forty", "40"), ("zwanzig", "20"), ("twenty", "20"),
-    ("zehn", "10"), ("ten", "10"), ("fünf", "5"), ("five", "5"), ("halbe", "0.5"),
+    ("zehn", "10"), ("ten", "10"), ("fünf", "5"), ("five", "5"), ("halbe[nrs]?", "0.5"),
 ]
+_NUMBER_RES = [(re.compile(rf"\b{word}\b"), digits) for word, digits in _NUMBERS]
 # A keyword also counts when said another common way.
 _SYNONYMS = {
     "zweimal": ["zweimal", "2x", "2 x", "2 mal", "2-mal", "1-0-1", "twice", "morgens und abends"],
@@ -220,8 +223,8 @@ _SYNONYMS = {
 
 def _norm_details(text: str) -> str:
     t = " " + text.lower().replace(",", ".") + " "
-    for word, digits in _NUMBERS:
-        t = t.replace(word, f" {digits} ")
+    for pattern, digits in _NUMBER_RES:
+        t = pattern.sub(f" {digits} ", t)
     return " ".join(t.replace("mg", " mg ").split())
 
 

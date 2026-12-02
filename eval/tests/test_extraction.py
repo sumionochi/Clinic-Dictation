@@ -104,6 +104,12 @@ def test_roleplay_kit_is_well_formed() -> None:
         ("vierhundert bei Bedarf", ["400", "bedarf"], True),
         ("500 mg twice a day", ["500", "twice"], True),
         (None, ["5"], False),
+        # Number words count only as whole words.
+        ("2 Tabletten morgens", ["10"], False),
+        ("fünfzehn Einheiten", ["5"], False),
+        ("eine halbe Tablette", ["halbe"], True),
+        ("einen halben Hub", ["0.5"], True),
+        ("ten milligrams", ["10"], True),
     ],
 )
 def test_dose_and_timing_keywords(details, keywords, ok) -> None:
