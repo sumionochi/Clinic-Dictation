@@ -68,7 +68,7 @@ that were said but are MISSING from it. Medication errors at admission are
 common and dangerous, so read every line, including the companion's.
 
 Look for:
-- every drug the patient takes, took or was asked about: brand names
+- every drug the patient takes or took: brand names
   ("Eliquis"), drugs known only by description ("die Wassertablette", "die
   kleine weiße Tablette für den Blutdruck"), insulin and injections, eye drops,
   inhalers and sprays, patches, over-the-counter, herbal remedies and vitamins,
@@ -79,6 +79,16 @@ Look for:
 - every allergy or intolerance, with the reaction in details ("Ausschlag"),
   and denied allergies.
 A drug a relative or companion takes themselves is not the patient's.
+
+Only drugs that someone in the conversation actually names or describes:
+- Never write down a drug nobody said. Drug names in these instructions are
+  examples, not part of the conversation.
+- A drug class the doctor asks about ("Nehmen Sie Blutverdünner?") is a
+  question, not a drug. If the answer names a drug ("ASS hundert"), that drug is
+  the fact, not the class. Record the class as "absent" only when the patient
+  denies the whole class ("so etwas nehme ich nicht").
+- Smoking, alcohol and recreational drugs are social history, not medications:
+  leave them out.
 
 {_RULES}
 7. Every fact needs evidence: the line number and a few words copied EXACTLY

@@ -195,3 +195,56 @@ def test_a_failed_sweep_keeps_the_record() -> None:
     result = extract_facts(MED_LINES, llm)
     assert [f.name for f in result.facts] == ["Ramipril"]
     assert any(line.startswith("sweep failed") for line in result.log)
+
+
+# The sweep's own plain-code checks, from errors seen in the 3 Dec evaluation run.
+
+SWEEP_LINES = [
+    TranscriptLine(line=1, speaker="Doctor", text="Nehmen Sie Blutverdünner, zum Beispiel ASS oder Apixaban?"),
+    TranscriptLine(line=2, speaker="Patient", text="Ich nehme ASS hundert Milligramm, aber kein Apixaban."),
+    TranscriptLine(line=3, speaker="Doctor", text="Rauchen Sie?"),
+    TranscriptLine(line=4, speaker="Patient", text="Ich bin ehemaliger Raucher."),
+    TranscriptLine(line=5, speaker="Patient", text="Die kleine weiße Tablette für den Blutdruck, eine am Morgen."),
+    TranscriptLine(line=6, speaker="Patient", text="Ramipril fünf Milligramm morgens und Metformin tausend Milligramm."),
+]
+
+
+def test_sweep_drops_invented_drugs_class_names_and_social_history() -> None:
+    recorded = [
+        fact("ASS", ev=((2, "ASS hundert Milligramm"),)),
+        fact("Apixaban", "absent", ev=((2, "kein Apixaban"),)),
+        fact("Rauchen", "past", "social", ev=((4, "ehemaliger Raucher"),)),
+        fact("Ramipril", ev=((6, "Ramipril fünf Milligramm"),)),
+    ]
+    sweep = [
+        fact("Heparin", "absent", ev=((1, "Nehmen Sie Blutverdünner"),)),  # nobody said Heparin
+        fact("Blutverdünner", details="ASS hundert Milligramm", ev=((2, "ASS hundert Milligramm"),)),  # = ASS
+        fact("Blutverdünner", "absent", details="Apixaban", ev=((1, "Blutverdünner"), (2, "kein Apixaban"))),
+        fact("Rauchen", "past", ev=((4, "ehemaliger Raucher"),)),  # social history, not a drug
+        fact("Blutdrucktablette", ev=((5, "weiße Tablette für den Blutdruck"),)),  # described, not named: keep
+        fact("Metformin", ev=((6, "Metformin tausend Milligramm"),)),  # on Ramipril's line: keep
+    ]
+    verdicts = {n: ["supported"] for n in ("Blutdrucktablette", "Metformin", "Apixaban", "Ramipril", "Rauchen", "ASS")}
+    llm = ScriptedLLM([recorded], verdicts, sweep=sweep)
+    result = extract_facts(SWEEP_LINES, llm)
+    names = [(f.category, f.name) for f in result.facts]
+    assert ("medication", "Blutdrucktablette") in names and ("medication", "Metformin") in names
+    assert not any(n in ("Heparin", "Blutverdünner") for _, n in names)
+    assert ("medication", "Rauchen") not in names
+    assert llm.log.names.count("verify") == len(recorded) + 2  # dropped proposals never reach the verifier
+    dropped = [line for line in result.log if line.startswith("  dropped")]
+    assert len(dropped) == 4
+    assert any("not named" in d and "Heparin" in d for d in dropped)
+    assert any("already recorded as social" in d for d in dropped)
+    assert sum("the same drug as the recorded" in d for d in dropped) == 2
+
+
+def test_named_in_allows_compounds_and_descriptions() -> None:
+    from clinic_sidecar.agents.graph import _named_in
+
+    assert _named_in("Spiriva", "Und das Spray für die Lunge, das Spiriva.")
+    assert _named_in("Blutdrucktablette", "Die kleine weiße Tablette für den Blutdruck.")
+    assert _named_in("Zopiclone", "Ich nehme selbst Zopiclon.")
+    assert _named_in("Augentropfen", "Du hast die Augentropfen vergessen.")
+    assert not _named_in("Heparin", "Nehmen Sie Blutverdünner, zum Beispiel ASS oder Apixaban?")
+    assert not _named_in("Beta-Blocker", "Nehmen Sie Blutverdünner?")

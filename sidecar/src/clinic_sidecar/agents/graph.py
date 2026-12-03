@@ -16,6 +16,9 @@
            over-the-counter, as-needed, stopped, mentioned by a companion). Missed
            medications are the most common and most dangerous gap in an admission
            history; anything it finds goes through check and verify like the rest.
+           Before that, plain code drops proposals that name no drug actually said
+           on their lines, re-name a recorded drug by its class, or repeat a fact
+           of another category (smoking as a "medication").
 - finalize: merges duplicates. Facts that still fail are returned as rejected,
            with the reason, never silently dropped.
 
@@ -24,6 +27,7 @@ real evidence) are collected at the check step, before the verifier can reject
 one side. The AI never resolves a contradiction; the doctor sees both.
 """
 
+import re
 import time
 from dataclasses import dataclass, field
 from typing import TypedDict
@@ -121,13 +125,22 @@ def build_graph(llm: LLM):
         except LLMError as exc:
             # The sweep only adds; without it the record is what it was before.
             return {"swept": True, "candidates": [], "log": state["log"] + [f"sweep failed: {exc}"]}
-        have = {_key(f) for f in state["accepted"]}
-        new = [Fact.model_validate(f.model_dump()) for f in out.facts]
-        new = [f for f in new if _key(f) not in have]
+        lines = by_number(state)
+        new: list[Fact] = []
+        dropped: list[str] = []
+        for f in (Fact.model_validate(f.model_dump()) for f in out.facts):
+            problem = sweep_problem(f, state["accepted"], lines)
+            if problem is None:
+                if _key(f) not in {_key(n) for n in new}:  # two proposals for one drug count once
+                    new.append(f)
+            elif problem != "recorded":
+                dropped.append(f"  dropped {f.category} '{f.name}' {f.assertion}: {problem}")
         return {
             "swept": True,
             "candidates": new,
-            "log": state["log"] + [f"sweep: {len(new)} missing medications/allergies proposed"],
+            "log": state["log"]
+            + [f"sweep: {len(new)} missing medications/allergies proposed, {len(dropped)} dropped"]
+            + dropped,
         }
 
     def check(state: State) -> dict:
@@ -200,6 +213,47 @@ def build_graph(llm: LLM):
 
 def _key(f: Fact) -> tuple[str, str]:
     return f.category, f.name.strip().lower()
+
+
+_WORD = re.compile(r"\w+")
+
+
+def _named_in(name: str, text: str) -> bool:
+    """Whether `text` names the drug `name`, allowing for German compounds and
+    descriptions: "Spiriva" in "das Spiriva", "Blutdrucktablette" for "die Tablette
+    für den Blutdruck", "Zopiclone" for "Zopiclon"."""
+    n, t = name.lower(), text.lower()
+    if any(tok in t for tok in _WORD.findall(n) if len(tok) >= 4):
+        return True
+    return any(word in n for word in _WORD.findall(t) if len(word) >= 5)
+
+
+def _mentions(text: str | None, name: str) -> bool:
+    return bool(text) and re.search(rf"(?<!\w){re.escape(name.strip().lower())}(?!\w)", text.lower()) is not None
+
+
+def sweep_problem(fact: Fact, accepted: list[Fact], lines: dict[int, TranscriptLine]) -> str | None:
+    """Plain-code checks on a medication-sweep proposal, before any model sees it.
+    The sweep looks for what is missing, which tempts a small model to invent:
+    denied drugs nobody named ("Blutverdünner?" → "Heparin: absent"), a drug class
+    for a drug already recorded ("Blutverdünner" = ASS), or smoking as a medication.
+    Returns why to drop it, "recorded" for a plain repeat, or None to keep it."""
+    if _key(fact) in {_key(f) for f in accepted}:
+        return "recorded"
+    name = fact.name.strip().lower()
+    same_name = next((f for f in accepted if f.name.strip().lower() == name), None)
+    if same_name is not None:
+        return f"already recorded as {same_name.category}"
+    for f in accepted:
+        if f.category in ("medication", "allergy") and len(f.name.strip()) >= 3:
+            if _mentions(fact.name, f.name) or _mentions(fact.details, f.name):
+                return f"the same drug as the recorded '{f.name}'"
+    said = " ".join(
+        [e.quote for e in fact.evidence] + [lines[e.line].text for e in fact.evidence if e.line in lines]
+    )
+    if not _named_in(fact.name, said):
+        return "not named on the lines it cites"
+    return None
 
 
 def find_contradictions(facts: list[Fact]) -> list[Contradiction]:
