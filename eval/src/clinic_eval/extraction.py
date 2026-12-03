@@ -10,6 +10,11 @@ item accepts. Each gold item and each extracted fact can be matched once.
 A fact that repeats one already matched (the complaint "Herzrasen" also listed as
 a symptom) is counted as a duplicate, not as an error, for every system alike.
 
+Medication history: precision and recall are also reported for medications and
+allergies alone, and a gold item may list `details` keywords ("5", "morgens") that
+a correct dose and timing must contain; dose accuracy is the share of matched
+items whose details have all of them.
+
 Besides precision and recall, two error types are counted on their own because
 they are the dangerous ones:
 - assertion errors: the right thing with the wrong present/absent/past
@@ -29,10 +34,14 @@ EXTRACTION_DIR = EVAL_DIR / "extraction"
 SPEAKER_NAMES = {"arzt": "Doctor", "patient": "Patient", "begleitung": "Companion", "dolmetscher": "Interpreter"}
 
 
+MEDICATION_HISTORY = ("medication", "allergy")
+
+
 @dataclass
 class GoldFact:
     category: str
     options: list[tuple[str, str]]  # acceptable (name, assertion) pairs
+    details: list[str] = field(default_factory=list)  # keywords a correct dose/timing contains
 
     @property
     def label(self) -> str:
@@ -74,7 +83,7 @@ def load_cases(names: list[str] | None = None) -> list[ExtractionCase]:
             options = [tuple(p) for p in item["match"]] if "match" in item else [
                 (n, a) for n in item["names"] for a in item["assertions"]
             ]
-            gold.append(GoldFact(item["category"], options))
+            gold.append(GoldFact(item["category"], options, item.get("details", [])))
         cases.append(ExtractionCase(name, lines, gold, data.get("contradictions", [])))
     return cases
 
@@ -102,6 +111,8 @@ class FactScore:
     false_negatives: int = 0
     assertion_errors: int = 0
     duplicates: int = 0
+    details_checked: int = 0  # matched gold items that list details keywords
+    details_correct: int = 0
     wrong: list[str] = field(default_factory=list)  # extracted facts that matched nothing
     missed: list[str] = field(default_factory=list)  # gold facts nobody found
 
@@ -115,12 +126,18 @@ class FactScore:
         n = self.true_positives + self.false_negatives
         return self.true_positives / n if n else None
 
+    @property
+    def dose_accuracy(self) -> float | None:
+        return self.details_correct / self.details_checked if self.details_checked else None
+
     def add(self, other: "FactScore") -> None:
         self.true_positives += other.true_positives
         self.false_positives += other.false_positives
         self.false_negatives += other.false_negatives
         self.assertion_errors += other.assertion_errors
         self.duplicates += other.duplicates
+        self.details_checked += other.details_checked
+        self.details_correct += other.details_correct
         self.wrong += other.wrong
         self.missed += other.missed
 
@@ -139,6 +156,15 @@ def score_facts(extracted: list[dict], gold: list[GoldFact]) -> FactScore:
         if hit is not None:
             used.add(hit)
             score.true_positives += 1
+            if gold[hit].details:
+                score.details_checked += 1
+                if details_match(fact.get("details"), gold[hit].details):
+                    score.details_correct += 1
+                else:
+                    score.wrong.append(
+                        f"{fact['category']} '{fact['name']}' details {fact.get('details')!r}"
+                        f"  ← dose/timing should contain {gold[hit].details}"
+                    )
             continue
         if any(matches(fact, gold[i]) for i in used):
             score.duplicates += 1
@@ -159,6 +185,61 @@ def score_facts(extracted: list[dict], gold: list[GoldFact]) -> FactScore:
             score.false_negatives += 1
             score.missed.append(f"{g.category} '{g.label}' {g.options[0][1]}")
     return score
+
+
+def medication_history(facts: list[dict], gold: list[GoldFact]) -> FactScore:
+    """The score for medications and allergies alone."""
+    return score_facts(
+        [f for f in facts if f["category"] in MEDICATION_HISTORY],
+        [g for g in gold if g.category in MEDICATION_HISTORY],
+    )
+
+
+# Spoken numbers as digits. Each is matched as a whole word, so the "ten" in
+# "Tabletten" or the "fünf" in "fünfzehn" is not read as a number; multi-word
+# forms come first so "five hundred" is not read as "five".
+_NUMBERS = [
+    ("zweieinhalb", "2.5"), ("vierhundert", "400"), ("fünfhundert", "500"), ("five hundred", "500"),
+    ("four hundred", "400"), ("tausend", "1000"), ("thousand", "1000"), ("hundert", "100"), ("hundred", "100"),
+    ("fünfzig", "50"), ("fifty", "50"), ("vierzig", "40"), ("forty", "40"), ("zwanzig", "20"), ("twenty", "20"),
+    ("zehn", "10"), ("ten", "10"), ("fünf", "5"), ("five", "5"), ("halbe[nrs]?", "0.5"),
+]
+_NUMBER_RES = [(re.compile(rf"\b{word}\b"), digits) for word, digits in _NUMBERS]
+# A keyword also counts when said another common way.
+_SYNONYMS = {
+    "zweimal": ["zweimal", "2x", "2 x", "2 mal", "2-mal", "1-0-1", "twice", "morgens und abends"],
+    "twice": ["twice", "two times", "2x", "zweimal", "1-0-1"],
+    "morgens": ["morgens", "morgen", "früh", "1-0-0", "morning"],
+    "morgen": ["morgen", "morgens", "früh", "morning"],
+    "morning": ["morning", "morgens", "1-0-0"],
+    "abends": ["abends", "abend", "0-0-1", "evening", "zur nacht"],
+    # "wenn die Beine dick sind" is an as-needed instruction too.
+    "bedarf": ["bedarf", "as needed", "prn", "b. b.", "wenn ", "when "],
+    "halbe": ["halbe", "0.5", "1/2"],
+    "nüchtern": ["nüchtern", "vor dem frühstück", "before breakfast"],
+    "breakfast": ["breakfast", "frühstück", "nüchtern"],
+}
+
+
+def _norm_details(text: str) -> str:
+    t = " " + text.lower().replace(",", ".") + " "
+    for pattern, digits in _NUMBER_RES:
+        t = pattern.sub(f" {digits} ", t)
+    return " ".join(t.replace("mg", " mg ").split())
+
+
+def details_match(details: str | None, keywords: list[str]) -> bool:
+    if not details:
+        return False
+    text = _norm_details(details)
+
+    def found(option: str) -> bool:
+        o = _norm_details(option)
+        if re.fullmatch(r"[\d.]+", o):  # a number counts only whole: "5" is not in "2.5" or "500"
+            return re.search(rf"(?<![\d.]){re.escape(o)}(?![\d.])", text) is not None
+        return o in text
+
+    return all(any(found(o) for o in _SYNONYMS.get(kw.lower(), [kw])) for kw in keywords)
 
 
 def score_contradictions(flagged: list[str], expected: list[str]) -> tuple[int, int]:

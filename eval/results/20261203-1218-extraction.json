@@ -1,0 +1,2385 @@
+{
+ "run_at": "2026-12-03T11:56:46",
+ "models": {
+  "qwen3:8b": {
+   "cases": [
+    {
+     "case": "allergy-meds",
+     "baseline": {
+      "facts": [
+       {
+        "category": "complaint",
+        "name": "Brustschmerzen",
+        "details": "seit drei Tagen, stark",
+        "assertion": "present"
+       },
+       {
+        "category": "complaint",
+        "name": "Atemnot",
+        "details": "vor allem beim Treppensteigen",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Ramipril",
+        "details": "5 mg morgens",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Metformin",
+        "details": "zweimal täglich",
+        "assertion": "present"
+       },
+       {
+        "category": "allergy",
+        "name": "Penicillin",
+        "details": "Ausschlag",
+        "assertion": "present"
+       },
+       {
+        "category": "allergy",
+        "name": "weitere Allergien",
+        "details": null,
+        "assertion": "absent"
+       },
+       {
+        "category": "symptom",
+        "name": "Fieber",
+        "details": null,
+        "assertion": "absent"
+       },
+       {
+        "category": "symptom",
+        "name": "Husten",
+        "details": "ohne Auswurf",
+        "assertion": "present"
+       }
+      ],
+      "contradictions": [],
+      "seconds": 19.86,
+      "llm_calls": 1,
+      "precision": 1.0,
+      "recall": 0.8888888888888888,
+      "assertion_errors": 0,
+      "duplicates": 0,
+      "wrong": [],
+      "missed": [
+       "symptom 'Auswurf' absent"
+      ],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 1.0,
+       "assertion_errors": 0,
+       "dose_accuracy": null,
+       "missed": []
+      }
+     },
+     "agents": {
+      "facts": [
+       {
+        "category": "complaint",
+        "name": "Brustschmerzen",
+        "details": "seit drei Tagen starke Brustschmerzen",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 2,
+          "quote": "Ich habe seit drei Tagen starke Brustschmerzen und Atemnot"
+         },
+         {
+          "line": 2,
+          "quote": "Ich habe seit drei Tagen starke Brustschmerzen"
+         }
+        ]
+       },
+       {
+        "category": "complaint",
+        "name": "Atemnot",
+        "details": "vor allem beim Treppensteigen",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 2,
+          "quote": "Ich habe seit drei Tagen starke Brustschmerzen und Atemnot, vor allem beim Treppensteigen."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Ramipril",
+        "details": "5 mg morgens",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 4,
+          "quote": "ich nehme Ramipril fünf Milligramm morgens"
+         }
+        ]
+       },
+       {
+        "category": "allergy",
+        "name": "Penicillin",
+        "details": "Ausschlag",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 6,
+          "quote": "Gegen Penicillin bin ich allergisch"
+         }
+        ]
+       },
+       {
+        "category": "allergy",
+        "name": "weitere Allergien",
+        "details": null,
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 6,
+          "quote": "Andere Allergien habe ich keine"
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Husten",
+        "details": "ohne Auswurf",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 8,
+          "quote": "aber etwas Husten ohne Auswurf"
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Fieber",
+        "details": null,
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 7,
+          "quote": "Haben Sie Fieber?"
+         },
+         {
+          "line": 8,
+          "quote": "Fieber habe ich nicht"
+         }
+        ]
+       }
+      ],
+      "contradictions": [],
+      "seconds": 58.08,
+      "llm_calls": 11,
+      "precision": 1.0,
+      "recall": 0.7777777777777778,
+      "assertion_errors": 0,
+      "duplicates": 0,
+      "wrong": [],
+      "missed": [
+       "medication 'Metformin' present",
+       "symptom 'Auswurf' absent"
+      ],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 0.75,
+       "assertion_errors": 0,
+       "dose_accuracy": null,
+       "missed": [
+        "medication 'Metformin' present"
+       ]
+      },
+      "rejected": [
+       {
+        "fact": {
+         "category": "medication",
+         "name": "Metformin",
+         "details": "zweimal täglich",
+         "assertion": "present",
+         "evidence": [
+          {
+           "line": 4,
+           "quote": "ich nehme Metformin zweimal täglich"
+          }
+         ]
+        },
+        "reason": "Evidence check: quote 'ich nehme Metformin zweimal täglich' is not on line 4"
+       }
+      ],
+      "log": [
+       "extract: 8 facts",
+       "check: 7 passed, 1 bad quotes, 0 line numbers corrected",
+       "verify: 7 supported, 0 rejected",
+       "retry 1: 1 sent back, 1 returned",
+       "check: 1 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 1 supported, 0 rejected",
+       "sweep: 0 missing medications/allergies proposed, 0 dropped",
+       "check: 0 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 0 supported, 0 rejected"
+      ]
+     }
+    },
+    {
+     "case": "history-social",
+     "baseline": {
+      "facts": [
+       {
+        "category": "condition",
+        "name": "Bluthochdruck",
+        "details": null,
+        "assertion": "present"
+       },
+       {
+        "category": "condition",
+        "name": "Diabetes mellitus",
+        "details": null,
+        "assertion": "present"
+       },
+       {
+        "category": "condition",
+        "name": "Herzinfarkt",
+        "details": "vor zwei Jahren",
+        "assertion": "past"
+       },
+       {
+        "category": "medication",
+        "name": "ASS",
+        "details": "hundert Milligramm",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Apixaban",
+        "details": null,
+        "assertion": "absent"
+       },
+       {
+        "category": "social",
+        "name": "Rauchen",
+        "details": "ehemaliger Raucher, etwa zwanzig Packungsjahre",
+        "assertion": "past"
+       },
+       {
+        "category": "social",
+        "name": "Alkohol",
+        "details": "nie",
+        "assertion": "absent"
+       },
+       {
+        "category": "social",
+        "name": "Wohnsituation",
+        "details": "allein, Pflegegrad zwei, Pflegedienst morgens",
+        "assertion": "present"
+       }
+      ],
+      "contradictions": [],
+      "seconds": 15.78,
+      "llm_calls": 1,
+      "precision": 1.0,
+      "recall": 0.8,
+      "assertion_errors": 0,
+      "duplicates": 0,
+      "wrong": [],
+      "missed": [
+       "social 'Pflegedienst' present",
+       "social 'Pflegegrad' present"
+      ],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 1.0,
+       "assertion_errors": 0,
+       "dose_accuracy": null,
+       "missed": []
+      }
+     },
+     "agents": {
+      "facts": [
+       {
+        "category": "condition",
+        "name": "Bluthochdruck",
+        "details": null,
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 2,
+          "quote": "Ich habe Bluthochdruck und Diabetes mellitus"
+         },
+         {
+          "line": 2,
+          "quote": "Ich habe Bluthochdruck"
+         }
+        ]
+       },
+       {
+        "category": "condition",
+        "name": "Diabetes mellitus",
+        "details": "",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 2,
+          "quote": "Ich habe Bluthochdruck und Diabetes mellitus"
+         }
+        ]
+       },
+       {
+        "category": "condition",
+        "name": "Herzinfarkt",
+        "details": "vor zwei Jahren",
+        "assertion": "past",
+        "evidence": [
+         {
+          "line": 2,
+          "quote": "vor zwei Jahren hatte ich einen Herzinfarkt"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "ASS",
+        "details": "hundert Milligramm",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 4,
+          "quote": "Ich nehme ASS hundert Milligramm"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Apixaban",
+        "details": "",
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 4,
+          "quote": "kein Apixaban"
+         }
+        ]
+       },
+       {
+        "category": "social",
+        "name": "Rauchen",
+        "details": "ehemaliger Raucher, etwa zwanzig Packungsjahre",
+        "assertion": "past",
+        "evidence": [
+         {
+          "line": 6,
+          "quote": "Ich bin ehemaliger Raucher, etwa zwanzig Packungsjahre"
+         }
+        ]
+       },
+       {
+        "category": "social",
+        "name": "Alkohol",
+        "details": "",
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 6,
+          "quote": "Alkohol trinke ich nie"
+         }
+        ]
+       },
+       {
+        "category": "social",
+        "name": "Pflegedienst",
+        "details": "morgens",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 8,
+          "quote": "Morgens kommt ein Pflegedienst"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Blutverdünner",
+        "details": "nicht genannt",
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 3,
+          "quote": "Nehmen Sie Blutverdünner"
+         }
+        ]
+       }
+      ],
+      "contradictions": [],
+      "seconds": 81.52,
+      "llm_calls": 14,
+      "precision": 0.8888888888888888,
+      "recall": 0.8,
+      "assertion_errors": 0,
+      "duplicates": 0,
+      "wrong": [
+       "medication 'Blutverdünner' absent"
+      ],
+      "missed": [
+       "social 'lebt allein' present",
+       "social 'Pflegegrad' present"
+      ],
+      "medication_history": {
+       "precision": 0.6666666666666666,
+       "recall": 1.0,
+       "assertion_errors": 0,
+       "dose_accuracy": null,
+       "missed": []
+      },
+      "rejected": [
+       {
+        "fact": {
+         "category": "social",
+         "name": "Wohnsituation",
+         "details": "allein, Pflegegrad zwei",
+         "assertion": "present",
+         "evidence": [
+          {
+           "line": 8,
+           "quote": "Ich lebe allein. … ich habe Pflegegrad zwei"
+          }
+         ]
+        },
+        "reason": "Evidence check: quote 'Ich lebe allein. … ich habe Pflegegrad zwei' is not on line 8"
+       },
+       {
+        "fact": {
+         "category": "medication",
+         "name": "Diabetesmedikament",
+         "details": "nicht genannt",
+         "assertion": "absent",
+         "evidence": [
+          {
+           "line": 2,
+           "quote": "Ich habe Diabetes mellitus"
+          }
+         ]
+        },
+        "reason": "Evidence check: quote 'Ich habe Diabetes mellitus' is not on line 2"
+       },
+       {
+        "fact": {
+         "category": "medication",
+         "name": "Pflegegrad",
+         "details": "nicht genannt",
+         "assertion": "absent",
+         "evidence": [
+          {
+           "line": 8,
+           "quote": "ich habe Pflegegrad zwei"
+          }
+         ]
+        },
+        "reason": "Verifier: wrong_assertion: The patient explicitly mentions having Pflegegrad zwei, which directly contradicts the claim that they do NOT have it. The claim incorrectly states the patient denied Pflegegrad, but in fact, they confirmed they have it."
+       }
+      ],
+      "log": [
+       "extract: 9 facts",
+       "check: 8 passed, 1 bad quotes, 0 line numbers corrected",
+       "verify: 8 supported, 0 rejected",
+       "retry 1: 1 sent back, 1 returned",
+       "check: 1 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 1 supported, 0 rejected",
+       "sweep: 3 missing medications/allergies proposed, 5 dropped",
+       "  dropped medication 'Ramipril' absent: not named on the lines it cites",
+       "  dropped medication 'Insulin' absent: not named on the lines it cites",
+       "  dropped medication 'Torasemid' absent: not named on the lines it cites",
+       "  dropped medication 'Inhalator' absent: not named on the lines it cites",
+       "  dropped medication 'Blutdruckmittel' absent: not named on the lines it cites",
+       "check: 2 passed, 1 bad quotes, 0 line numbers corrected",
+       "verify: 1 supported, 1 rejected",
+       "  rejected medication 'Pflegegrad' absent (lines [8]): Verifier: wrong_assertion: The patient explicitly mentions having Pflegegrad zwei, which directly contradicts the claim that they do NOT have it. The claim incorrectly states the patient denied Pflegegrad, but in fact, they confirmed they have it."
+      ]
+     }
+    },
+    {
+     "case": "med-mixed-language",
+     "baseline": {
+      "facts": [
+       {
+        "category": "medication",
+        "name": "metformin",
+        "details": "five hundred milligrams, twice a day",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "lisinopril",
+        "details": "ten milligrams in the morning",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "clopidogrel",
+        "details": "one tablet in the morning",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "pantoprazole",
+        "details": "forty, before breakfast",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "zopiclone",
+        "details": "used to take",
+        "assertion": "past"
+       },
+       {
+        "category": "allergy",
+        "name": "sulfa drugs",
+        "details": "rash",
+        "assertion": "present"
+       },
+       {
+        "category": "complaint",
+        "name": "headache",
+        "details": "since yesterday",
+        "assertion": "present"
+       },
+       {
+        "category": "symptom",
+        "name": "chest pain",
+        "details": "",
+        "assertion": "absent"
+       }
+      ],
+      "contradictions": [],
+      "seconds": 16.74,
+      "llm_calls": 1,
+      "precision": 1.0,
+      "recall": 0.8,
+      "assertion_errors": 0,
+      "duplicates": 0,
+      "wrong": [],
+      "missed": [
+       "allergy 'weitere Allergien' absent",
+       "surgery 'Stent' past"
+      ],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 0.8571428571428571,
+       "assertion_errors": 0,
+       "dose_accuracy": 1.0,
+       "missed": [
+        "allergy 'weitere Allergien' absent"
+       ]
+      }
+     },
+     "agents": {
+      "facts": [
+       {
+        "category": "medication",
+        "name": "metformin",
+        "details": "five hundred milligrams, twice a day",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 4,
+          "quote": "I take metformin, five hundred milligrams, twice a day"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "lisinopril",
+        "details": "ten milligrams in the morning",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 4,
+          "quote": "I take metformin, five hundred milligrams, twice a day, and lisinopril ten milligrams in the morning"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "clopidogrel",
+        "details": "one tablet in the morning",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 6,
+          "quote": "Clopidogrel, one tablet in the morning, since my stent last year"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "pantoprazole",
+        "details": "forty, before breakfast",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 8,
+          "quote": "pantoprazole, forty, before breakfast"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "zopiclone",
+        "details": "used to take, stopped in the summer",
+        "assertion": "past",
+        "evidence": [
+         {
+          "line": 10,
+          "quote": "I used to take zopiclone, but I stopped it in the summer"
+         }
+        ]
+       },
+       {
+        "category": "allergy",
+        "name": "sulfa drugs",
+        "details": "rash",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 13,
+          "quote": "Sulfa drugs. I got a bad rash from them"
+         }
+        ]
+       },
+       {
+        "category": "complaint",
+        "name": "headache",
+        "details": "little, since yesterday",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 17,
+          "quote": "Only a little headache since yesterday"
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "chest pain",
+        "details": "",
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 17,
+          "quote": "no chest pain"
+         }
+        ]
+       }
+      ],
+      "contradictions": [],
+      "seconds": 53.13,
+      "llm_calls": 10,
+      "precision": 1.0,
+      "recall": 0.8,
+      "assertion_errors": 0,
+      "duplicates": 0,
+      "wrong": [],
+      "missed": [
+       "allergy 'weitere Allergien' absent",
+       "surgery 'Stent' past"
+      ],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 0.8571428571428571,
+       "assertion_errors": 0,
+       "dose_accuracy": 1.0,
+       "missed": [
+        "allergy 'weitere Allergien' absent"
+       ]
+      },
+      "rejected": [],
+      "log": [
+       "extract: 8 facts",
+       "check: 8 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 8 supported, 0 rejected",
+       "sweep: 0 missing medications/allergies proposed, 0 dropped",
+       "check: 0 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 0 supported, 0 rejected"
+      ]
+     }
+    },
+    {
+     "case": "med-plan-discrepancy",
+     "baseline": {
+      "facts": [
+       {
+        "category": "medication",
+        "name": "Amlodipin",
+        "details": "5 mg morgens",
+        "assertion": "past"
+       },
+       {
+        "category": "medication",
+        "name": "Lantus",
+        "details": "20 Einheiten abends, spritze jeden Tag",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "ASS",
+        "details": "100 mg morgens",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "L-Thyroxin",
+        "details": "50 µg nüchtern vor dem Frühstück",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Blutdruckmedikament",
+        "details": "eine am Morgen",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Wassertablette",
+        "details": "eine halbe, wenn die Beine dick sind",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Blutverdünner",
+        "details": "Marcumar oder Xarelto",
+        "assertion": "absent"
+       },
+       {
+        "category": "allergy",
+        "name": "Heuschnupfen",
+        "details": "im Frühjahr",
+        "assertion": "present"
+       },
+       {
+        "category": "allergy",
+        "name": "Medikamente",
+        "details": "nichts",
+        "assertion": "absent"
+       },
+       {
+        "category": "social",
+        "name": "Rauchen",
+        "details": "nie",
+        "assertion": "absent"
+       }
+      ],
+      "contradictions": [],
+      "seconds": 24.55,
+      "llm_calls": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "assertion_errors": 0,
+      "duplicates": 0,
+      "wrong": [],
+      "missed": [],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 1.0,
+       "assertion_errors": 0,
+       "dose_accuracy": 1.0,
+       "missed": []
+      }
+     },
+     "agents": {
+      "facts": [
+       {
+        "category": "medication",
+        "name": "Amlodipin",
+        "details": "5 mg morgens",
+        "assertion": "past",
+        "evidence": [
+         {
+          "line": 3,
+          "quote": "Amlodipin, fünf Milligramm, morgens"
+         },
+         {
+          "line": 4,
+          "quote": "Das nehme ich eigentlich nicht mehr"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Lantus",
+        "details": "20 Einheiten abends, spritze ich jeden Tag",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 7,
+          "quote": "Lantus"
+         },
+         {
+          "line": 8,
+          "quote": "Ja, zwanzig Einheiten abends, das spritze ich jeden Tag"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "ASS",
+        "details": "100 mg morgens",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 9,
+          "quote": "ASS hundert?"
+         },
+         {
+          "line": 10,
+          "quote": "Ja, eine morgens"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "L-Thyroxin",
+        "details": "50 Mikrogramm nüchtern vor dem Frühstück",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 11,
+          "quote": "L-Thyroxin, fünfzig Mikrogramm?"
+         },
+         {
+          "line": 12,
+          "quote": "Ja, nüchtern vor dem Frühstück"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Wassertablette",
+        "details": "eine halbe, wenn die Beine dick sind",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 17,
+          "quote": "Und eine Wassertablette?"
+         },
+         {
+          "line": 18,
+          "quote": "Ja, wenn die Beine dick sind, nehme ich eine halbe"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Marcumar",
+        "details": "nicht genannt",
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 19,
+          "quote": "Nehmen Sie Blutverdünner wie Marcumar oder Xarelto?"
+         },
+         {
+          "line": 20,
+          "quote": "Nein, so etwas nehme ich nicht"
+         }
+        ]
+       },
+       {
+        "category": "allergy",
+        "name": "Heuschnupfen",
+        "details": "im Frühjahr",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 21,
+          "quote": "Haben Sie Allergien?"
+         },
+         {
+          "line": 22,
+          "quote": "Nur Heuschnupfen im Frühjahr"
+         }
+        ]
+       },
+       {
+        "category": "allergy",
+        "name": "Medikamente",
+        "details": "keine Reaktion",
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 23,
+          "quote": "Gegen Medikamente?"
+         },
+         {
+          "line": 24,
+          "quote": "Gegen Medikamente nichts"
+         }
+        ]
+       },
+       {
+        "category": "social",
+        "name": "Rauchen",
+        "details": "nie",
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 25,
+          "quote": "Rauchen Sie?"
+         },
+         {
+          "line": 26,
+          "quote": "Nein, nie"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Blutdruckmedikament",
+        "details": "eine am Morgen",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 14,
+          "quote": "Die kleine weiße Tablette für den Blutdruck, die mir der Kardiologe neu gegeben hat. Den Namen weiß ich nicht."
+         },
+         {
+          "line": 16,
+          "quote": "Seit drei Wochen, eine am Morgen"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Blutverdünner",
+        "details": null,
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 19,
+          "quote": "Nehmen Sie Blutverdünner wie Marcumar oder Xarelto?"
+         },
+         {
+          "line": 20,
+          "quote": "Nein, so etwas nehme ich nicht."
+         }
+        ]
+       }
+      ],
+      "contradictions": [],
+      "seconds": 147.23,
+      "llm_calls": 14,
+      "precision": 1.0,
+      "recall": 1.0,
+      "assertion_errors": 0,
+      "duplicates": 1,
+      "wrong": [],
+      "missed": [],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 1.0,
+       "assertion_errors": 0,
+       "dose_accuracy": 1.0,
+       "missed": []
+      },
+      "rejected": [],
+      "log": [
+       "extract: 10 facts",
+       "check: 9 passed, 1 bad quotes, 0 line numbers corrected",
+       "verify: 9 supported, 0 rejected",
+       "retry 1: 1 sent back, 1 returned",
+       "check: 1 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 1 supported, 0 rejected",
+       "sweep: 1 missing medications/allergies proposed, 0 dropped",
+       "check: 1 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 1 supported, 0 rejected"
+      ]
+     }
+    },
+    {
+     "case": "med-polypharmacy",
+     "baseline": {
+      "facts": [
+       {
+        "category": "complaint",
+        "name": "Wassereinlagerungen in den Beinen",
+        "details": "",
+        "assertion": "present"
+       },
+       {
+        "category": "symptom",
+        "name": "Dicken Beine",
+        "details": "seit etwa einer Woche, vor allem abends",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Ramipril",
+        "details": "fünf Milligramm, morgens",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Bisoprolol",
+        "details": "von zweieinhalb auf fünf Milligramm erhöht, vor einem Monat",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Eliquis",
+        "details": "fünf Milligramm, morgens und abends",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Metformin",
+        "details": "tausend Milligramm, zweimal am Tag",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Simvastatin",
+        "details": "vor drei Wochen abgesetzt",
+        "assertion": "past"
+       },
+       {
+        "category": "medication",
+        "name": "Ibuprofen",
+        "details": "vierhundert, bei Bedarf, zweimal die Woche",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Johanniskraut",
+        "details": "seit dem Winter, für die Stimmung",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Vitamin D",
+        "details": "",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Latanoprost",
+        "details": "abends einen Tropfen in jedes Auge",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Spiriva",
+        "details": "morgens, einmal am Tag",
+        "assertion": "present"
+       },
+       {
+        "category": "allergy",
+        "name": "Penicillin",
+        "details": "Ausschlag am ganzen Körper",
+        "assertion": "present"
+       },
+       {
+        "category": "allergy",
+        "name": "Jodhaltiges Kontrastmittel",
+        "details": "Atemnot",
+        "assertion": "present"
+       },
+       {
+        "category": "allergy",
+        "name": "weitere Allergien",
+        "details": "",
+        "assertion": "absent"
+       },
+       {
+        "category": "symptom",
+        "name": "Luftnot",
+        "details": "beim Treppensteigen",
+        "assertion": "present"
+       },
+       {
+        "category": "symptom",
+        "name": "Brustschmerzen",
+        "details": "",
+        "assertion": "absent"
+       }
+      ],
+      "contradictions": [],
+      "seconds": 84.54,
+      "llm_calls": 1,
+      "precision": 1.0,
+      "recall": 0.8888888888888888,
+      "assertion_errors": 0,
+      "duplicates": 1,
+      "wrong": [],
+      "missed": [
+       "condition 'Diabetes' present",
+       "condition 'Glaukom' present"
+      ],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 1.0,
+       "assertion_errors": 0,
+       "dose_accuracy": 1.0,
+       "missed": []
+      }
+     },
+     "agents": {
+      "facts": [
+       {
+        "category": "complaint",
+        "name": "Wassereinlagerungen in den Beinen",
+        "details": null,
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 1,
+          "quote": "Sie kommen wegen der Wassereinlagerungen in den Beinen, richtig?"
+         },
+         {
+          "line": 2,
+          "quote": "Ja, seit etwa einer Woche sind die Beine dick, vor allem abends."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Ramipril",
+        "details": "fünf Milligramm, morgens",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 6,
+          "quote": "Morgens Ramipril, fünf Milligramm, und den Bisoprolol."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Eliquis",
+        "details": "fünf Milligramm, morgens und abends",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 10,
+          "quote": "Eliquis, fünf Milligramm, morgens und abends."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Metformin",
+        "details": "tausend Milligramm, zweimal am Tag",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 12,
+          "quote": "Metformin, tausend Milligramm, zweimal am Tag."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Simvastatin",
+        "details": null,
+        "assertion": "past",
+        "evidence": [
+         {
+          "line": 14,
+          "quote": "Simvastatin hatte ich, aber das habe ich vor drei Wochen abgesetzt, weil ich Muskelschmerzen bekommen habe."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Ibuprofen",
+        "details": "vierhundert Milligramm, bei Bedarf, zweimal die Woche",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 18,
+          "quote": "Bei Bedarf mal eine Ibuprofen, vierhundert, wenn das Knie schlimm ist. Vielleicht zweimal die Woche."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Johanniskraut",
+        "details": "seit dem Winter, für die Stimmung",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 20,
+          "quote": "Johanniskraut nehme ich seit dem Winter, für die Stimmung."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Vitamin D",
+        "details": null,
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 20,
+          "quote": "Johanniskraut nehme ich seit dem Winter, für die Stimmung. Und Vitamin D."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Latanoprost",
+        "details": "abends einen Tropfen in jedes Auge",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 21,
+          "quote": "Du hast die Augentropfen vergessen. Latanoprost, abends einen Tropfen in jedes Auge."
+         },
+         {
+          "line": 22,
+          "quote": "Stimmt, wegen dem grünen Star."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Spiriva",
+        "details": "morgens, einmal am Tag",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 24,
+          "quote": "das nehme ich morgens, einmal am Tag."
+         }
+        ]
+       },
+       {
+        "category": "allergy",
+        "name": "Penicillin",
+        "details": "Ausschlag am ganzen Körper",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 26,
+          "quote": "Gegen Penicillin. Da bekomme ich am ganzen Körper Ausschlag."
+         }
+        ]
+       },
+       {
+        "category": "allergy",
+        "name": "Jodhaltiges Kontrastmittel",
+        "details": "Atemnot",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 28,
+          "quote": "Jodhaltiges Kontrastmittel vertrage ich nicht, da hatte ich beim Herzkatheter Atemnot."
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Luftnot",
+        "details": "beim Treppensteigen",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 31,
+          "quote": "Haben Sie Luftnot oder Brustschmerzen?"
+         },
+         {
+          "line": 32,
+          "quote": "Luftnot beim Treppensteigen, Brustschmerzen habe ich keine."
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Brustschmerzen",
+        "details": null,
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 31,
+          "quote": "Haben Sie Luftnot oder Brustschmerzen?"
+         },
+         {
+          "line": 32,
+          "quote": "Luftnot beim Treppensteigen, Brustschmerzen habe ich keine."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Bisoprolol",
+        "details": "fünf Milligramm, morgens",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 6,
+          "quote": "Morgens Ramipril, fünf Milligramm, und den Bisoprolol."
+         }
+        ]
+       },
+       {
+        "category": "allergy",
+        "name": "Kontrastmittel",
+        "details": "Atemnot",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 28,
+          "quote": "Jodhaltiges Kontrastmittel vertrage ich nicht, da hatte ich beim Herzkatheter Atemnot."
+         }
+        ]
+       }
+      ],
+      "contradictions": [],
+      "seconds": 347.44,
+      "llm_calls": 22,
+      "precision": 1.0,
+      "recall": 0.8333333333333334,
+      "assertion_errors": 0,
+      "duplicates": 1,
+      "wrong": [],
+      "missed": [
+       "allergy 'weitere Allergien' absent",
+       "condition 'Diabetes' present",
+       "condition 'Glaukom' present"
+      ],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 0.9230769230769231,
+       "assertion_errors": 0,
+       "dose_accuracy": 1.0,
+       "missed": [
+        "allergy 'weitere Allergien' absent"
+       ]
+      },
+      "rejected": [
+       {
+        "fact": {
+         "category": "allergy",
+         "name": "weitere Allergien",
+         "details": null,
+         "assertion": "absent",
+         "evidence": [
+          {
+           "line": 29,
+           "quote": "Haben Sie Allergien gegen Medikamente?"
+          },
+          {
+           "line": 30,
+           "quote": "Nein, sonst keine."
+          }
+         ]
+        },
+        "reason": "Evidence check: quote 'Haben Sie Allergien gegen Medikamente?' is not on line 29"
+       },
+       {
+        "fact": {
+         "category": "medication",
+         "name": "Bisoprolol",
+         "details": "zweieinhalb Milligramm, morgens; fünf Milligramm, morgens",
+         "assertion": "present",
+         "evidence": [
+          {
+           "line": 6,
+           "quote": "Morgens Ramipril, fünf Milligramm, und den Bisoprolol."
+          },
+          {
+           "line": 8,
+           "quote": "Das hat der Hausarzt vor einem Monat von zweieinhalb auf fünf Milligramm erhöht."
+          }
+         ]
+        },
+        "reason": "Verifier: wrong_details: The patient states they take Bisoprolol, and the doctor confirms the dose was increased from zweieinhalb (2.5) to fünf (5) Milligramm. The claim mentions both doses, but the patient only reports taking the current dose of fünf Milligramm. The claim incorrectly states the patient takes zweieinhalb, a"
+       }
+      ],
+      "log": [
+       "extract: 16 facts",
+       "check: 15 passed, 1 bad quotes, 0 line numbers corrected",
+       "verify: 14 supported, 1 rejected",
+       "  rejected medication 'Bisoprolol' present (lines [6, 8]): Verifier: wrong_details: The patient states they take Bisoprolol, and the doctor confirms the dose was increased from zweieinhalb (2.5) to fünf (5) Milligramm. The claim mentions both doses, but the patient only reports taking the current dose of fünf Milligramm. The claim incorrectly states the patient takes zweieinhalb, a",
+       "retry 1: 2 sent back, 2 returned",
+       "check: 2 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 2 supported, 0 rejected",
+       "sweep: 2 missing medications/allergies proposed, 1 dropped",
+       "  dropped medication 'Bisoprolol' present: not named on the lines it cites",
+       "check: 2 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 2 supported, 0 rejected"
+      ]
+     }
+    },
+    {
+     "case": "tricky-family-contradiction",
+     "baseline": {
+      "facts": [
+       {
+        "category": "complaint",
+        "name": "Schwindel",
+        "details": "seit gestern",
+        "assertion": "present"
+       },
+       {
+        "category": "complaint",
+        "name": "Herzrasen",
+        "details": null,
+        "assertion": "present"
+       },
+       {
+        "category": "symptom",
+        "name": "Brustschmerzen",
+        "details": null,
+        "assertion": "absent"
+       },
+       {
+        "category": "condition",
+        "name": "Herzinfarkt",
+        "details": null,
+        "assertion": "absent"
+       },
+       {
+        "category": "condition",
+        "name": "Herzinfarkt",
+        "details": null,
+        "assertion": "past"
+       },
+       {
+        "category": "medication",
+        "name": "Bisoprolol",
+        "details": "morgens",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Metoprolol",
+        "details": "abgesetzt letzten Monat",
+        "assertion": "past"
+       },
+       {
+        "category": "medication",
+        "name": "Pantoprazol",
+        "details": "vierzig Milligramm",
+        "assertion": "present"
+       },
+       {
+        "category": "allergy",
+        "name": "weitere Allergien",
+        "details": null,
+        "assertion": "absent"
+       },
+       {
+        "category": "social",
+        "name": "Rauchen",
+        "details": null,
+        "assertion": "absent"
+       },
+       {
+        "category": "medication",
+        "name": "Metoprolol",
+        "details": "abends manchmal",
+        "assertion": "present"
+       }
+      ],
+      "contradictions": [],
+      "seconds": 27.44,
+      "llm_calls": 1,
+      "precision": 0.9,
+      "recall": 1.0,
+      "assertion_errors": 0,
+      "duplicates": 1,
+      "wrong": [
+       "condition 'Herzinfarkt' past"
+      ],
+      "missed": [],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 1.0,
+       "assertion_errors": 0,
+       "dose_accuracy": null,
+       "missed": []
+      }
+     },
+     "agents": {
+      "facts": [
+       {
+        "category": "complaint",
+        "name": "Schwindel",
+        "details": null,
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 2,
+          "quote": "Mir ist seit gestern sehr schwindelig"
+         }
+        ]
+       },
+       {
+        "category": "complaint",
+        "name": "Herzrasen",
+        "details": null,
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 2,
+          "quote": "und ich habe Herzrasen"
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Brustschmerzen",
+        "details": null,
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 4,
+          "quote": "Brustschmerzen habe ich nicht"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Bisoprolol",
+        "details": "morgens",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 8,
+          "quote": "Bisoprolol morgens"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Metoprolol",
+        "details": "abgesetzt seit letzten Monat",
+        "assertion": "past",
+        "evidence": [
+         {
+          "line": 8,
+          "quote": "und das Metoprolol habe ich letzten Monat abgesetzt"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Pantoprazol",
+        "details": "vierzig Milligramm",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 10,
+          "quote": "Pantoprazol vierzig Milligramm"
+         }
+        ]
+       },
+       {
+        "category": "allergy",
+        "name": "weitere Allergien",
+        "details": null,
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 12,
+          "quote": "Nein, keine"
+         }
+        ]
+       },
+       {
+        "category": "social",
+        "name": "Rauchen",
+        "details": null,
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 14,
+          "quote": "Nein, nie geraucht"
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Metoprolol",
+        "details": "abends manchmal",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 16,
+          "quote": "abends nehme ich es manchmal noch"
+         }
+        ]
+       }
+      ],
+      "contradictions": [
+       "Metoprolol"
+      ],
+      "seconds": 60.66,
+      "llm_calls": 14,
+      "precision": 1.0,
+      "recall": 0.8888888888888888,
+      "assertion_errors": 0,
+      "duplicates": 1,
+      "wrong": [],
+      "missed": [
+       "condition 'Herzinfarkt' absent"
+      ],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 1.0,
+       "assertion_errors": 0,
+       "dose_accuracy": null,
+       "missed": []
+      },
+      "rejected": [
+       {
+        "fact": {
+         "category": "condition",
+         "name": "Herzinfarkt",
+         "details": null,
+         "assertion": "past",
+         "evidence": [
+          {
+           "line": 6,
+           "quote": "Ich nicht, aber meine Mutter hatte einen Herzinfarkt"
+          }
+         ]
+        },
+        "reason": "Verifier: wrong_assertion: The patient explicitly denies having had a Herzinfarkt ('Ich nicht'), and the claim incorrectly states they had one before. The patient's mother had a Herzinfarkt, but this is not the patient's own history. The claim also incorrectly implies the patient no longer takes Herzinfarkt, which is not part"
+       }
+      ],
+      "log": [
+       "extract: 10 facts",
+       "check: 10 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 9 supported, 1 rejected",
+       "  rejected condition 'Herzinfarkt' past (lines [6]): Verifier: wrong_assertion: The patient explicitly denies having had a Herzinfarkt ('Ich nicht'), and the claim incorrectly states they had one before. The patient's mother had a Herzinfarkt, but this is not the patient's own history. The claim also incorrectly implies the patient no longer takes Herzinfarkt, which is not part",
+       "retry 1: 1 sent back, 1 returned",
+       "check: 1 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 1 supported, 0 rejected",
+       "sweep: 0 missing medications/allergies proposed, 0 dropped",
+       "check: 0 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 0 supported, 0 rejected"
+      ]
+     }
+    },
+    {
+     "case": "roleplay-01-atemnot",
+     "baseline": {
+      "facts": [
+       {
+        "category": "complaint",
+        "name": "Atemnot",
+        "details": "seit ungefähr einer Woche, am Anfang nur beim Treppensteigen, jetzt schon beim Anziehen",
+        "assertion": "present"
+       },
+       {
+        "category": "symptom",
+        "name": "Atemnot nachts",
+        "details": "muss mit drei Kissen schlafen, sonst bekomme ich keine Luft",
+        "assertion": "present"
+       },
+       {
+        "category": "symptom",
+        "name": "Schwellung der Beine",
+        "details": "seit etwa fünf Tagen, besonders die Knöchel",
+        "assertion": "present"
+       },
+       {
+        "category": "symptom",
+        "name": "Körpergewichtszunahme",
+        "details": "vier Kilo in der Woche",
+        "assertion": "present"
+       },
+       {
+        "category": "symptom",
+        "name": "Brustschmerzen",
+        "details": "keine",
+        "assertion": "absent"
+       },
+       {
+        "category": "symptom",
+        "name": "Fieber",
+        "details": "nicht",
+        "assertion": "absent"
+       },
+       {
+        "category": "symptom",
+        "name": "Husten",
+        "details": "ein bisschen, nachts, ohne Auswurf",
+        "assertion": "present"
+       },
+       {
+        "category": "condition",
+        "name": "Herzinfarkt",
+        "details": "zweitausendachtzehn, Stent",
+        "assertion": "past"
+       },
+       {
+        "category": "condition",
+        "name": "Diabetes Typ zwei",
+        "details": "vorhanden",
+        "assertion": "present"
+       },
+       {
+        "category": "condition",
+        "name": "Bluthochdruck",
+        "details": "vorhanden",
+        "assertion": "present"
+       },
+       {
+        "category": "condition",
+        "name": "Herzkrankheiten in der Familie",
+        "details": "Vater hatte Herzinfarkt mit sechzig",
+        "assertion": "present"
+       },
+       {
+        "category": "surgery",
+        "name": "Arthroskopie am linken Knie",
+        "details": "zweitausendfünfzehn",
+        "assertion": "past"
+       },
+       {
+        "category": "medication",
+        "name": "Ramipril",
+        "details": "fünf Milligramm morgens",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Bisoprolol",
+        "details": "zwei komma fünf Milligramm",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Metformin",
+        "details": "tausend Milligramm zweimal am Tag",
+        "assertion": "present"
+       },
+       {
+        "category": "medication",
+        "name": "Torasemid",
+        "details": "nicht mehr",
+        "assertion": "past"
+       },
+       {
+        "category": "medication",
+        "name": "ASS",
+        "details": "hundert Milligramm, jeden Morgen",
+        "assertion": "present"
+       },
+       {
+        "category": "allergy",
+        "name": "Penicillin",
+        "details": "Ausschlag",
+        "assertion": "present"
+       },
+       {
+        "category": "social",
+        "name": "Rauchen",
+        "details": "seit dem Herzinfarkt nicht mehr, vorher etwa vierzig Jahre, eine Schachtel am Tag",
+        "assertion": "past"
+       },
+       {
+        "category": "social",
+        "name": "Alkoholkonsum",
+        "details": "am Wochenende mal ein Glas Wein, mehr nicht",
+        "assertion": "present"
+       },
+       {
+        "category": "social",
+        "name": "Wohnen",
+        "details": "zusammen im zweiten Stock, ohne Aufzug, Treppe kaum noch schaffbar",
+        "assertion": "present"
+       },
+       {
+        "category": "social",
+        "name": "Pflegedienst",
+        "details": "kein Pflegedienst",
+        "assertion": "absent"
+       },
+       {
+        "category": "social",
+        "name": "Hilfe zu Hause",
+        "details": "Frau hilft",
+        "assertion": "present"
+       },
+       {
+        "category": "social",
+        "name": "Blutdruckmessung zu Hause",
+        "details": "gestern hundertfünfzig zu neunzig",
+        "assertion": "present"
+       }
+      ],
+      "contradictions": [],
+      "seconds": 53.92,
+      "llm_calls": 1,
+      "precision": 0.8333333333333334,
+      "recall": 0.8333333333333334,
+      "assertion_errors": 0,
+      "duplicates": 0,
+      "wrong": [
+       "condition 'Herzkrankheiten in der Familie' present",
+       "social 'Wohnen' present",
+       "social 'Hilfe zu Hause' present",
+       "social 'Blutdruckmessung zu Hause' present"
+      ],
+      "missed": [
+       "symptom 'Auswurf' absent",
+       "surgery 'Stent' present",
+       "allergy 'weitere Allergien' absent",
+       "social 'Wohnsituation' present"
+      ],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 0.8571428571428571,
+       "assertion_errors": 0,
+       "dose_accuracy": null,
+       "missed": [
+        "allergy 'weitere Allergien' absent"
+       ]
+      }
+     },
+     "agents": {
+      "facts": [
+       {
+        "category": "complaint",
+        "name": "Atemnot",
+        "details": null,
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 5,
+          "quote": "Ich bekomme seit ungefähr einer Woche ganz schlecht Luft."
+         },
+         {
+          "line": 5,
+          "quote": "Ich bekomme seit ungefähr einer Woche ganz schlecht Luft. Am Anfang nur beim Treppensteigen, jetzt schon beim Anziehen."
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Atemnot nachts",
+        "details": null,
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 7,
+          "quote": "nachts muss ich mit drei Kissen schlafen, sonst bekomme ich keine Luft."
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Schwellungen der Beine",
+        "details": "seit etwa fünf Tagen",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 8,
+          "quote": "Und seine Beine sind ganz dick geworden, vor allem die Knöchel."
+         },
+         {
+          "line": 9,
+          "quote": "Seit wann sind die Beine geschwollen?"
+         },
+         {
+          "line": 10,
+          "quote": "Seit etwa fünf Tagen."
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Körpergewichtszunahme",
+        "details": "vier Kilo in der Woche",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 10,
+          "quote": "Ich habe auch vier Kilo zugenommen in der Woche."
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Brustschmerzen",
+        "details": null,
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 11,
+          "quote": "Haben Sie Schmerzen in der Brust?"
+         },
+         {
+          "line": 12,
+          "quote": "Nein, Brustschmerzen habe ich keine."
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Fieber",
+        "details": null,
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 13,
+          "quote": "Fieber oder Husten?"
+         },
+         {
+          "line": 14,
+          "quote": "Fieber nicht."
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Husten",
+        "details": "nachts, ohne Auswurf",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 13,
+          "quote": "Fieber oder Husten?"
+         },
+         {
+          "line": 14,
+          "quote": "Husten ein bisschen, nachts, aber ohne Auswurf."
+         },
+         {
+          "line": 14,
+          "quote": "Fieber nicht. Husten ein bisschen, nachts, aber ohne Auswurf."
+         }
+        ]
+       },
+       {
+        "category": "condition",
+        "name": "Herzinfarkt",
+        "details": "zweitausendachtzehn, Stent",
+        "assertion": "past",
+        "evidence": [
+         {
+          "line": 15,
+          "quote": "Welche Vorerkrankungen haben Sie?"
+         },
+         {
+          "line": 16,
+          "quote": "Ich hatte zweitausendachtzehn einen Herzinfarkt, da habe ich einen Stent bekommen."
+         }
+        ]
+       },
+       {
+        "category": "condition",
+        "name": "Herzkrankheiten in der Familie",
+        "details": "Vater hatte Herzinfarkt mit sechzig",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 17,
+          "quote": "Gibt es Herzkrankheiten in der Familie?"
+         },
+         {
+          "line": 18,
+          "quote": "Mein Vater hatte auch einen Herzinfarkt, mit sechzig."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Ramipril",
+        "details": "fünf Milligramm morgens",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 21,
+          "quote": "Welche Medikamente nehmen Sie zurzeit?"
+         },
+         {
+          "line": 22,
+          "quote": "Ramipril fünf Milligramm morgens, Bisoprolol zwei komma fünf Milligramm, und Metformin tausend Milligramm zweimal am Tag."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Bisoprolol",
+        "details": "zwei komma fünf Milligramm",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 21,
+          "quote": "Welche Medikamente nehmen Sie zurzeit?"
+         },
+         {
+          "line": 22,
+          "quote": "Ramipril fünf Milligramm morgens, Bisoprolol zwei komma fünf Milligramm, und Metformin tausend Milligramm zweimal am Tag."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Metformin",
+        "details": "tausend Milligramm zweimal am Tag",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 21,
+          "quote": "Welche Medikamente nehmen Sie zurzeit?"
+         },
+         {
+          "line": 22,
+          "quote": "Ramipril fünf Milligramm morgens, Bisoprolol zwei komma fünf Milligramm, und Metformin tausend Milligramm zweimal am Tag."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "ASS",
+        "details": "hundert Milligramm, jeden Morgen",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 27,
+          "quote": "Nehmen Sie Blutverdünner?"
+         },
+         {
+          "line": 28,
+          "quote": "ASS hundert, jeden Morgen."
+         }
+        ]
+       },
+       {
+        "category": "allergy",
+        "name": "Penicillin",
+        "details": "Ausschlag",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 29,
+          "quote": "Haben Sie Allergien?"
+         },
+         {
+          "line": 30,
+          "quote": "Gegen Penicillin, da bekomme ich Ausschlag."
+         }
+        ]
+       },
+       {
+        "category": "social",
+        "name": "Rauchen",
+        "details": "seit dem Herzinfarkt nicht mehr, vorher etwa vierzig Jahre, eine Schachtel am Tag",
+        "assertion": "past",
+        "evidence": [
+         {
+          "line": 31,
+          "quote": "Rauchen Sie?"
+         },
+         {
+          "line": 32,
+          "quote": "Seit dem Herzinfarkt nicht mehr. Davor etwa vierzig Jahre, eine Schachtel am Tag."
+         }
+        ]
+       },
+       {
+        "category": "social",
+        "name": "Alkoholkonsum",
+        "details": "am Wochenende mal ein Glas Wein, mehr nicht",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 33,
+          "quote": "Und Alkohol?"
+         },
+         {
+          "line": 34,
+          "quote": "Am Wochenende mal ein Glas Wein, mehr nicht."
+         }
+        ]
+       },
+       {
+        "category": "social",
+        "name": "Hilfe zu Hause",
+        "details": "Frau hilft",
+        "assertion": "absent",
+        "evidence": [
+         {
+          "line": 37,
+          "quote": "Bekommen Sie Hilfe zu Hause, einen Pflegedienst?"
+         },
+         {
+          "line": 38,
+          "quote": "Nein, keinen Pflegedienst. Meine Frau hilft mir."
+         }
+        ]
+       },
+       {
+        "category": "social",
+        "name": "Blutdruckmessung zu Hause",
+        "details": "gestern, hundertfünfzig zu neunzig",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 39,
+          "quote": "Haben Sie zu Hause den Blutdruck gemessen?"
+         },
+         {
+          "line": 40,
+          "quote": "Ja, gestern waren es hundertfünfzig zu neunzig."
+         }
+        ]
+       },
+       {
+        "category": "complaint",
+        "name": "Schlechte Luft",
+        "details": "seit ungefähr einer Woche, Anfang nur beim Treppensteigen, jetzt schon beim Anziehen",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 4,
+          "quote": "Was führt Sie heute zu uns?"
+         },
+         {
+          "line": 5,
+          "quote": "Ich bekomme seit ungefähr einer Woche ganz schlecht Luft. Am Anfang nur beim Treppensteigen, jetzt schon beim Anziehen."
+         }
+        ]
+       },
+       {
+        "category": "symptom",
+        "name": "Schwierigkeiten beim Atmen nachts",
+        "details": "muss mit drei Kissen schlafen, sonst bekomme ich keine Luft",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 6,
+          "quote": "Ist es nachts schlimmer?"
+         },
+         {
+          "line": 7,
+          "quote": "Ja, nachts muss ich mit drei Kissen schlafen, sonst bekomme ich keine Luft."
+         }
+        ]
+       },
+       {
+        "category": "medication",
+        "name": "Wassertablette",
+        "details": "jeden zweiten Tag",
+        "assertion": "present",
+        "evidence": [
+         {
+          "line": 25,
+          "quote": "du nimmst die Wassertablette noch, jeden zweiten Tag, ich lege sie dir doch hin."
+         },
+         {
+          "line": 26,
+          "quote": "Na gut, manchmal nehme ich sie noch."
+         }
+        ]
+       }
+      ],
+      "contradictions": [],
+      "seconds": 340.1,
+      "llm_calls": 33,
+      "precision": 0.8,
+      "recall": 0.6666666666666666,
+      "assertion_errors": 0,
+      "duplicates": 1,
+      "wrong": [
+       "condition 'Herzkrankheiten in der Familie' present",
+       "social 'Hilfe zu Hause' absent",
+       "social 'Blutdruckmessung zu Hause' present",
+       "symptom 'Schwierigkeiten beim Atmen nachts' present"
+      ],
+      "missed": [
+       "symptom 'Auswurf' absent",
+       "condition 'Diabetes mellitus' present",
+       "condition 'Bluthochdruck' present",
+       "surgery 'Stent' present",
+       "surgery 'Arthroskopie' present",
+       "allergy 'weitere Allergien' absent",
+       "social 'Wohnsituation' present",
+       "social 'Pflegedienst' absent"
+      ],
+      "medication_history": {
+       "precision": 1.0,
+       "recall": 0.8571428571428571,
+       "assertion_errors": 0,
+       "dose_accuracy": null,
+       "missed": [
+        "allergy 'weitere Allergien' absent"
+       ]
+      },
+      "rejected": [
+       {
+        "fact": {
+         "category": "condition",
+         "name": "Diabetes Typ zwei",
+         "details": null,
+         "assertion": "past",
+         "evidence": [
+          {
+           "line": 15,
+           "quote": "Welche Vorerkrankungen haben Sie?"
+          },
+          {
+           "line": 16,
+           "quote": "Ich hatte zweitausendachtzehn einen Herzinfarkt, da habe ich einen Stent bekommen. Und ich habe Zucker, Diabetes Typ zwei, und Bluthochdruck."
+          }
+         ]
+        },
+        "reason": "Verifier: wrong_assertion: The patient explicitly states they have Diabetes Typ zwei, indicating they currently have it, not that they had it before but no longer do. The claim incorrectly suggests they no longer have it, which is not supported by the transcript."
+       },
+       {
+        "fact": {
+         "category": "condition",
+         "name": "Bluthochdruck",
+         "details": null,
+         "assertion": "past",
+         "evidence": [
+          {
+           "line": 15,
+           "quote": "Welche Vorerkrankungen haben Sie?"
+          },
+          {
+           "line": 16,
+           "quote": "Ich hatte zweitausendachtzehn einen Herzinfarkt, da habe ich einen Stent bekommen. Und ich habe Zucker, Diabetes Typ zwei, und Bluthochdruck."
+          }
+         ]
+        },
+        "reason": "Verifier: wrong_assertion: The patient mentions having Bluthochdruck (high blood pressure) as a current condition, not as something they had before but no longer have. The claim incorrectly states that the patient had Bluthochdruck before but no longer does, while the transcript indicates it is a current condition."
+       },
+       {
+        "fact": {
+         "category": "surgery",
+         "name": "Arthroskopie am linken Knie",
+         "details": "zweitausendfünfzehn",
+         "assertion": "past",
+         "evidence": [
+          {
+           "line": 19,
+           "quote": "Sind Sie schon einmal operiert worden, außer dem Stent?"
+          },
+          {
+           "line": 20,
+           "quote": "Am linken Knie, zweitausendfünfzehn, eine Arthroskopie."
+          }
+         ]
+        },
+        "reason": "Verifier: wrong_details: The patient mentions having had an Arthroskopie on the left knee in 2015, which confirms the surgery occurred. However, the claim states the patient no longer takes it, but 'Arthroskopie' is a procedure, not a medication. The patient does not mention stopping the procedure, so the claim incorrectly帧"
+       },
+       {
+        "fact": {
+         "category": "medication",
+         "name": "Torasemid",
+         "details": null,
+         "assertion": "past",
+         "evidence": [
+          {
+           "line": 23,
+           "quote": "Und Wassertabletten?"
+          },
+          {
+           "line": 24,
+           "quote": "Das Torasemid nehme ich nicht mehr, da musste ich immer so oft auf die Toilette."
+          }
+         ]
+        },
+        "reason": "Verifier: wrong_assertion: The patient explicitly states they are no longer taking Torasemid ('Das Torasemid nehme ich nicht mehr'), which supports the claim that they stopped taking it. The companion's statement that the patient takes it every second day contradicts this, but since the patient is the primary speaker and the伴"
+       },
+       {
+        "fact": {
+         "category": "social",
+         "name": "Wohnung",
+         "details": "zweiten Stock, ohne Aufzug",
+         "assertion": "present",
+         "evidence": [
+          {
+           "line": 35,
+           "quote": "Wie wohnen Sie?"
+          },
+          {
+           "line": 36,
+           "quote": "Wir wohnen zusammen im zweiten Stock, ohne Aufzug."
+          }
+         ]
+        },
+        "reason": "Verifier: unsupported: The claim states that the patient has a Wohnung (apartment) in the second floor without an elevator. The transcript shows that the companion says: 'Wir wohnen zusammen im zweiten Stock, ohne Aufzug.' This is a statement about the companion and the patient's living situation. The patient does not say"
+       },
+       {
+        "fact": {
+         "category": "symptom",
+         "name": "Schwäche der Beine",
+         "details": "Knöchel dick, vier Kilo zugenommen in der Woche",
+         "assertion": "present",
+         "evidence": [
+          {
+           "line": 8,
+           "quote": "Und seine Beine sind ganz dick geworden, vor allem die Knöchel."
+          },
+          {
+           "line": 10,
+           "quote": "Seit etwa fünf Tagen. Ich habe auch vier Kilo zugenommen in der Woche."
+          }
+         ]
+        },
+        "reason": "Verifier: wrong_details: The claim mentions 'Knöchel dick' (swollen ankles) and 'vier Kilo zugenommen in der Woche' (gained four kilograms per week), which are directly stated by the companion and the patient. The claim also refers to 'Schwäche der Beine' (weakness in the legs), but this is not explicitly mentioned in the台词"
+       }
+      ],
+      "log": [
+       "extract: 24 facts",
+       "check: 24 passed, 0 bad quotes, 1 line numbers corrected",
+       "verify: 19 supported, 5 rejected",
+       "  rejected condition 'Diabetes Typ zwei' past (lines [15, 16]): Verifier: wrong_assertion: The patient explicitly states they have Diabetes Typ zwei, indicating they currently have it, not that they had it before but no longer do. The claim incorrectly suggests they no longer have it, which is not supported by the transcript.",
+       "  rejected condition 'Bluthochdruck' past (lines [15, 16]): Verifier: wrong_assertion: The patient mentions having Bluthochdruck (high blood pressure) as a current condition, not as something they had before but no longer have. The claim incorrectly states that the patient had Bluthochdruck before but no longer does, while the transcript indicates it is a current condition.",
+       "  rejected surgery 'Arthroskopie am linken Knie' past (lines [19, 20]): Verifier: wrong_details: The patient mentions having had an Arthroskopie on the left knee in 2015, which confirms the surgery occurred. However, the claim states the patient no longer takes it, but 'Arthroskopie' is a procedure, not a medication. The patient does not mention stopping the procedure, so the claim incorrectly帧",
+       "  rejected medication 'Torasemid' past (lines [23, 24]): Verifier: wrong_assertion: The patient explicitly states they are no longer taking Torasemid ('Das Torasemid nehme ich nicht mehr'), which supports the claim that they stopped taking it. The companion's statement that the patient takes it every second day contradicts this, but since the patient is the primary speaker and the伴",
+       "  rejected social 'Wohnung' present (lines [35, 36]): Verifier: unsupported: The claim states that the patient has a Wohnung (apartment) in the second floor without an elevator. The transcript shows that the companion says: 'Wir wohnen zusammen im zweiten Stock, ohne Aufzug.' This is a statement about the companion and the patient's living situation. The patient does not say",
+       "retry 1: 5 sent back, 5 returned",
+       "check: 5 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 4 supported, 1 rejected",
+       "  rejected symptom 'Schwäche der Beine' present (lines [8, 10]): Verifier: wrong_details: The claim mentions 'Knöchel dick' (swollen ankles) and 'vier Kilo zugenommen in der Woche' (gained four kilograms per week), which are directly stated by the companion and the patient. The claim also refers to 'Schwäche der Beine' (weakness in the legs), but this is not explicitly mentioned in the台词",
+       "sweep: 1 missing medications/allergies proposed, 5 dropped",
+       "  dropped medication 'Torasemid' present: not named on the lines it cites",
+       "  dropped medication 'Blutverdünner' present: the same drug as the recorded 'ASS'",
+       "  dropped medication 'Blutverdünner' present: the same drug as the recorded 'ASS'",
+       "  dropped medication 'Blutverdünner' present: the same drug as the recorded 'ASS'",
+       "  dropped medication 'Blutverdünner' present: the same drug as the recorded 'ASS'",
+       "check: 1 passed, 0 bad quotes, 0 line numbers corrected",
+       "verify: 1 supported, 0 rejected"
+      ]
+     }
+    }
+   ],
+   "totals": {
+    "baseline": {
+     "precision": 0.9404761904761905,
+     "recall": 0.8777777777777778,
+     "assertion_errors": 0,
+     "contradictions_found": 0,
+     "contradictions_expected": 2,
+     "seconds": 242.8,
+     "medication_history": {
+      "precision": 1.0,
+      "recall": 0.9565217391304348,
+      "assertion_errors": 0,
+      "dose_accuracy": 1.0
+     }
+    },
+    "agents": {
+     "precision": 0.935064935064935,
+     "recall": 0.8,
+     "assertion_errors": 0,
+     "contradictions_found": 1,
+     "contradictions_expected": 2,
+     "seconds": 1088.2,
+     "medication_history": {
+      "precision": 0.9767441860465116,
+      "recall": 0.9130434782608695,
+      "assertion_errors": 0,
+      "dose_accuracy": 1.0
+     }
+    }
+   }
+  }
+ }
+}

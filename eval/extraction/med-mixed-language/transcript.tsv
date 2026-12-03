@@ -1,0 +1,20 @@
+# A German doctor, an English-speaking patient and her German-speaking son. The medication history
+# arrives in two languages; a drug the son names was stopped, and the son's own medication must not
+# be recorded as the patient's.
+arzt	Guten Morgen. Do you prefer English?
+patient	Yes please, my German is not good.
+arzt	Okay. Which medicines do you take every day?
+patient	I take metformin, five hundred milligrams, twice a day, and lisinopril ten milligrams in the morning.
+arzt	Anything for the heart or blood thinners?
+patient	Clopidogrel, one tablet in the morning, since my stent last year.
+begleitung	Mama, das Pantoprazol nimmst du doch auch noch.
+patient	Oh yes, pantoprazole, forty, before breakfast.
+arzt	Do you take anything for sleep?
+patient	I used to take zopiclone, but I stopped it in the summer.
+begleitung	Ich nehme selbst Zopiclon, deswegen kenne ich das.
+arzt	Any allergies to medicines?
+patient	Sulfa drugs. I got a bad rash from them.
+arzt	Anything else, like latex or food?
+patient	No, nothing else.
+arzt	Do you have pain at the moment?
+patient	Only a little headache since yesterday, no chest pain.

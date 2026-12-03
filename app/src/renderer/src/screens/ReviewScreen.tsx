@@ -39,6 +39,18 @@ import {
 } from '@/lib/records'
 import { useRecord } from '@/lib/useRecord'
 
+/** Lines by the patient or a companion that no kept fact cites: where a missed
+ * medication or allergy would be. Very short lines ("Ja, gern.") are left out. */
+function uncitedLines(lines: Line[], kept: ReviewFact[]): Set<number> {
+  const cited = new Set(kept.flatMap((f) => f.fact.evidence.map((e) => e.line)))
+  return new Set(
+    lines
+      .filter((ln) => !/^Doctor( \d+)?$/.test(ln.speaker ?? ''))
+      .filter((ln) => ln.text.split(/\s+/).length >= 3 && !cited.has(ln.line))
+      .map((ln) => ln.line)
+  )
+}
+
 /** What the transcript highlights: the lines and exact words behind a fact. */
 interface Highlight {
   lines: number[]
@@ -315,7 +327,11 @@ function RecordReview({
           )}
         </div>
 
-        <TranscriptPanel lines={record.lines} highlight={highlight} />
+        <TranscriptPanel
+          lines={record.lines}
+          highlight={highlight}
+          uncited={uncitedLines(record.lines, kept)}
+        />
       </div>
 
       {!approved && (
@@ -501,13 +517,17 @@ function FactRow({
 
 function TranscriptPanel({
   lines,
-  highlight
+  highlight,
+  uncited
 }: {
   lines: Line[]
   highlight: Highlight | null
+  uncited: Set<number>
 }): React.JSX.Element {
   const { t, person } = useI18n()
   const refs = useRef(new Map<number, HTMLLIElement>())
+  const [onlyUncited, setOnlyUncited] = useState(false)
+  const shown = onlyUncited ? lines.filter((ln) => uncited.has(ln.line)) : lines
 
   useEffect(() => {
     if (!highlight?.lines.length) return
@@ -521,11 +541,20 @@ function TranscriptPanel({
       <CardHeader>
         <CardTitle>{t('transcript.title')}</CardTitle>
         <CardDescription>{t('review.transcriptText')}</CardDescription>
+        {uncited.size > 0 && (
+          <div className="mt-2 flex flex-col items-start gap-2 rounded-md border border-dashed p-2 text-xs">
+            <p>{t('review.uncited', { n: uncited.size })}</p>
+            <Button size="xs" variant="outline" onClick={() => setOnlyUncited(!onlyUncited)}>
+              {t(onlyUncited ? 'review.uncitedAll' : 'review.uncitedOnly')}
+            </Button>
+          </div>
+        )}
       </CardHeader>
       <CardContent className="overflow-y-auto">
         <ol className="flex flex-col gap-1">
-          {lines.map((ln) => {
+          {shown.map((ln) => {
             const active = highlight?.lines.includes(ln.line) ?? false
+            const unused = uncited.has(ln.line)
             const quotes =
               highlight?.quotes.filter((q) => q.line === ln.line).map((q) => q.quote) ?? []
             return (
@@ -535,7 +564,10 @@ function TranscriptPanel({
                   if (el) refs.current.set(ln.line, el)
                   else refs.current.delete(ln.line)
                 }}
-                className={`flex gap-3 rounded-md px-2 py-1 text-sm ${active ? 'bg-muted' : ''}`}
+                title={unused ? t('review.uncitedLine') : undefined}
+                className={`flex gap-3 rounded-md border-l-2 px-2 py-1 text-sm ${active ? 'bg-muted' : ''} ${
+                  unused ? 'border-dashed border-foreground/50' : 'border-transparent'
+                }`}
               >
                 <span className="w-6 shrink-0 text-right text-muted-foreground tabular-nums">
                   {ln.line}

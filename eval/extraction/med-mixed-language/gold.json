@@ -1,0 +1,16 @@
+{
+  "_note": "English answers in a German consultation. Names may be recorded in English or German. Zopiclone: the patient's is past; the son's own Zopiclon must not be recorded for the patient (it would match the past fact only if the assertion is past, so a 'present' Zopiclon counts as an error).",
+  "facts": [
+    {"category": "medication", "names": ["Metformin"], "assertions": ["present"], "details": ["500", "twice"]},
+    {"category": "medication", "names": ["Lisinopril"], "assertions": ["present"], "details": ["10", "morning"]},
+    {"category": "medication", "names": ["Clopidogrel"], "assertions": ["present"], "details": ["morning"]},
+    {"category": "medication", "names": ["Pantoprazol", "Pantoprazole"], "assertions": ["present"], "details": ["40", "breakfast"]},
+    {"category": "medication", "names": ["Zopiclon", "Zopiclone"], "assertions": ["past"]},
+    {"category": "allergy", "names": ["Sulfonamide", "Sulfa", "Sulfa drugs", "Sulfonamid"], "assertions": ["present"], "details": ["rash"]},
+    {"category": "allergy", "names": ["weitere Allergien", "other allergies", "Allergien", "Latex", "nothing else"], "assertions": ["absent"]},
+    {"category": "surgery", "names": ["Stent", "Stentimplantation", "PCI"], "assertions": ["past", "present"]},
+    {"category": "symptom", "names": ["Kopfschmerzen", "headache"], "assertions": ["present"]},
+    {"category": "symptom", "names": ["Brustschmerzen", "chest pain"], "assertions": ["absent"]}
+  ],
+  "contradictions": []
+}

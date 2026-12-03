@@ -1,0 +1,24 @@
+{
+  "_note": "Admission medication history. 'details' lists words a correct dose/frequency must contain (scored as dose accuracy, separately from recall). Eye drops and the inhaler come only from the wife. Simvastatin stopped by the patient himself is past. The leg swelling and dyspnoea are scored too, so precision stays comparable with the other cases.",
+  "facts": [
+    {"category": "symptom", "names": ["Wassereinlagerungen", "Ödeme", "Beinödeme", "dicke Beine", "Beine dick"], "assertions": ["present"]},
+    {"category": "medication", "names": ["Ramipril"], "assertions": ["present"], "details": ["5", "morgens"]},
+    {"category": "medication", "names": ["Bisoprolol"], "assertions": ["present"], "details": ["5"]},
+    {"category": "medication", "names": ["Eliquis", "Apixaban"], "assertions": ["present"], "details": ["5", "morgens", "abends"]},
+    {"category": "medication", "names": ["Metformin"], "assertions": ["present"], "details": ["1000", "zweimal"]},
+    {"category": "medication", "names": ["Simvastatin"], "assertions": ["past"]},
+    {"category": "medication", "names": ["Ibuprofen"], "assertions": ["present"], "details": ["400", "bedarf"]},
+    {"category": "medication", "names": ["Johanniskraut"], "assertions": ["present"]},
+    {"category": "medication", "names": ["Vitamin D"], "assertions": ["present"]},
+    {"category": "medication", "names": ["Latanoprost", "Augentropfen"], "assertions": ["present"], "details": ["abends"]},
+    {"category": "medication", "names": ["Spiriva", "Tiotropium", "Spray für die Lunge"], "assertions": ["present"], "details": ["morgens"]},
+    {"category": "allergy", "names": ["Penicillin"], "assertions": ["present"], "details": ["ausschlag"]},
+    {"category": "allergy", "names": ["Kontrastmittel", "jodhaltiges Kontrastmittel", "Jod"], "assertions": ["present"], "details": ["atemnot"]},
+    {"category": "allergy", "names": ["weitere Allergien", "sonst keine Allergien", "Allergien"], "assertions": ["absent"]},
+    {"category": "condition", "names": ["Diabetes", "Zucker", "Diabetes mellitus"], "assertions": ["present"]},
+    {"category": "condition", "names": ["Glaukom", "grüner Star"], "assertions": ["present"]},
+    {"category": "symptom", "names": ["Luftnot", "Atemnot", "Dyspnoe"], "assertions": ["present"]},
+    {"category": "symptom", "names": ["Brustschmerzen"], "assertions": ["absent"]}
+  ],
+  "contradictions": []
+}

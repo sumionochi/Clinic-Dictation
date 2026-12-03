@@ -31,7 +31,9 @@ Rules:
    are facts too: list every symptom or illness the patient denies ("keine
    Brustschmerzen", "Fieber nicht", "ohne Auswurf") as its own fact with
    assertion "absent". Illnesses of relatives are not the patient's: leave them out.
-   details: dose, frequency, duration or severity exactly as said, else null.
+   details: dose, frequency, duration or severity exactly as said (for a
+   medication: dose and when it is taken, e.g. "5 mg morgens", "bei Bedarf");
+   for an allergy, the reaction ("Ausschlag"). Otherwise null.
 5. Names in German as spoken, short: "Ramipril", "Brustschmerzen", "Penicillin".
    "Keine (weiteren) Allergien" is category allergy, name "weitere Allergien",
    assertion "absent".
@@ -58,6 +60,43 @@ You read a transcript of a German doctor-patient conversation (an admission
 interview) and list the clinical facts in it.
 
 {_RULES}"""
+
+SWEEP_SYSTEM = f"""\
+You check the medication history of a German admission interview for gaps. A
+list of the medications and allergies already recorded is given; find the ones
+that were said but are MISSING from it. Medication errors at admission are
+common and dangerous, so read every line, including the companion's.
+
+Look for:
+- every drug the patient takes or took: brand names
+  ("Eliquis"), drugs known only by description ("die Wassertablette", "die
+  kleine weiße Tablette für den Blutdruck"), insulin and injections, eye drops,
+  inhalers and sprays, patches, over-the-counter, herbal remedies and vitamins,
+  drugs taken only when needed ("bei Bedarf");
+- drugs stopped, paused or changed: stopped is assertion "past"; for a changed
+  dose, the current dose goes in details;
+- drugs the patient denies taking ("Blutverdünner nehme ich keine"): "absent";
+- every allergy or intolerance, with the reaction in details ("Ausschlag"),
+  and denied allergies.
+A drug a relative or companion takes themselves is not the patient's.
+
+Only drugs that someone in the conversation actually names or describes:
+- Never write down a drug nobody said. Drug names in these instructions are
+  examples, not part of the conversation.
+- A drug class the doctor asks about ("Nehmen Sie Blutverdünner?") is a
+  question, not a drug. If the answer names a drug ("ASS hundert"), that drug is
+  the fact, not the class. Record the class as "absent" only when the patient
+  denies the whole class ("so etwas nehme ich nicht").
+- Smoking, alcohol and recreational drugs are social history, not medications:
+  leave them out.
+
+{_RULES}
+7. Every fact needs evidence: the line number and a few words copied EXACTLY
+   from that line.
+8. Return only medications and allergies that are NOT in the recorded list
+   (a different name for the same drug counts as recorded). If nothing is
+   missing, return an empty list.
+"""
 
 VERIFY_SYSTEM = """\
 You check one claim extracted from a German doctor-patient conversation against
@@ -100,6 +139,19 @@ def retry_user(lines: list[TranscriptLine], rejected: list[tuple[Fact, str]]) ->
         + listed
         + "\n\nExtract them again, corrected, with exact quotes. Leave a fact out if the"
         " transcript does not support it. Return only the corrected facts."
+    )
+
+
+def sweep_user(lines: list[TranscriptLine], recorded: list[Fact]) -> str:
+    listed = "\n".join(
+        f"- [{f.category}] {f.name} ({f.assertion}{', ' + f.details if f.details else ''})" for f in recorded
+    ) or "- (none yet)"
+    return (
+        "Transcript:\n"
+        + format_transcript(lines)
+        + "\n\nMedications and allergies already recorded:\n"
+        + listed
+        + "\n\nReturn only what is missing."
     )
 
 

@@ -231,6 +231,11 @@ export const en = {
   'review.edit': 'Edit',
   'review.remove': 'Remove',
   'review.transcriptText': 'Click “Line …” on a fact to see the words behind it.',
+  'review.uncited':
+    '{n} statements by the patient or a companion are not used in any fact. Check them for anything missing, especially medications and allergies.',
+  'review.uncitedOnly': 'Show only these',
+  'review.uncitedAll': 'Show the whole transcript',
+  'review.uncitedLine': 'Not used in any fact',
 
   // Export
   'export.title': 'Export',
@@ -476,6 +481,11 @@ export const de: Record<MessageKey, string> = {
   'review.remove': 'Entfernen',
   'review.transcriptText':
     'Klicken Sie bei einer Angabe auf „Zeile …“, um die zugrunde liegenden Worte zu sehen.',
+  'review.uncited':
+    '{n} Aussagen von Patientin/Patient oder Begleitperson stecken in keiner Angabe. Bitte auf Fehlendes prüfen, vor allem Medikamente und Allergien.',
+  'review.uncitedOnly': 'Nur diese zeigen',
+  'review.uncitedAll': 'Ganzes Gespräch zeigen',
+  'review.uncitedLine': 'In keiner Angabe verwendet',
 
   'export.title': 'Export',
   'export.subtitle':

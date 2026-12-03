@@ -228,7 +228,14 @@ def _save(model, language, rows, summary: Summary, audio_total, transcribe_total
 
 
 def cmd_extract(args: argparse.Namespace) -> None:
-    from clinic_eval.extraction import SPEAKER_NAMES, FactScore, load_cases, score_contradictions, score_facts
+    from clinic_eval.extraction import (
+        SPEAKER_NAMES,
+        FactScore,
+        load_cases,
+        medication_history,
+        score_contradictions,
+        score_facts,
+    )
     from clinic_sidecar.agents.baseline import baseline_facts
     from clinic_sidecar.agents.graph import extract_facts
     from clinic_sidecar.agents.llm import OllamaLLM
@@ -240,6 +247,7 @@ def cmd_extract(args: argparse.Namespace) -> None:
         print(f"\n=== {model} ===")
         print(f"{'case':28s} {'system':9s} {'prec':>6s} {'recall':>6s} {'flips':>5s} {'contra':>6s} {'time':>6s} {'calls':>5s}")
         totals = {"baseline": FactScore(), "agents": FactScore()}
+        meds = {"baseline": FactScore(), "agents": FactScore()}
         contra = {"baseline": [0, 0], "agents": [0, 0]}
         seconds = {"baseline": 0.0, "agents": 0.0}
         rows = []
@@ -263,8 +271,10 @@ def cmd_extract(args: argparse.Namespace) -> None:
             row = {"case": case.name}
             for system, (facts, flagged, secs, calls) in outputs.items():
                 sc = score_facts(facts, case.gold)
+                mh = medication_history(facts, case.gold)
                 found, expected = score_contradictions(flagged, case.contradictions)
                 totals[system].add(sc)
+                meds[system].add(mh)
                 contra[system][0] += found
                 contra[system][1] += expected
                 seconds[system] += secs
@@ -283,6 +293,13 @@ def cmd_extract(args: argparse.Namespace) -> None:
                     "duplicates": sc.duplicates,
                     "wrong": sc.wrong,
                     "missed": sc.missed,
+                    "medication_history": {
+                        "precision": mh.precision,
+                        "recall": mh.recall,
+                        "assertion_errors": mh.assertion_errors,
+                        "dose_accuracy": mh.dose_accuracy,
+                        "missed": mh.missed,
+                    },
                 }
             row["agents"]["rejected"] = [{"fact": r.fact.model_dump(), "reason": r.reason} for r in result.rejected]
             row["agents"]["log"] = result.log
@@ -293,6 +310,14 @@ def cmd_extract(args: argparse.Namespace) -> None:
             print(
                 f"{'ALL':28s} {system:9s} {_pct(t.precision)} {_pct(t.recall)} {t.assertion_errors:5d}"
                 f" {f'{c[0]}/{c[1]}' if c[1] else '-':>6s} {seconds[system]:5.1f}s"
+            )
+        print("\nMedications and allergies only:")
+        print(f"{'':28s} {'system':9s} {'prec':>6s} {'recall':>6s} {'flips':>5s} {'dose':>6s}")
+        for system in ("baseline", "agents"):
+            m = meds[system]
+            print(
+                f"{'ALL':28s} {system:9s} {_pct(m.precision)} {_pct(m.recall)} {m.assertion_errors:5d}"
+                f" {_pct(m.dose_accuracy)}  ({m.details_correct}/{m.details_checked} doses right)"
             )
         for system in ("baseline", "agents"):
             if totals[system].wrong or totals[system].missed:
@@ -311,6 +336,12 @@ def cmd_extract(args: argparse.Namespace) -> None:
                     "contradictions_found": contra[s][0],
                     "contradictions_expected": contra[s][1],
                     "seconds": round(seconds[s], 1),
+                    "medication_history": {
+                        "precision": meds[s].precision,
+                        "recall": meds[s].recall,
+                        "assertion_errors": meds[s].assertion_errors,
+                        "dose_accuracy": meds[s].dose_accuracy,
+                    },
                 }
                 for s in totals
             },
